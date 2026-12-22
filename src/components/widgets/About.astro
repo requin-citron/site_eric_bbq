@@ -1,0 +1,30 @@
+---
+// Présentation du cuisinier : portrait + citation + fiche d'identité.
+import Photo from './Photo.astro';
+import type { Img } from '../../data/site';
+interface Props {
+  eyebrow?: string; title: string; quote?: string; text?: string;
+  facts?: { label: string; value: string }[];
+  image: Img; imageAlt: string; caption?: string;
+}
+const { eyebrow, title, quote, text, facts = [], image, imageAlt, caption } = Astro.props;
+---
+<div class="about">
+  <figure class="about-media">
+    <div class="about-frame">
+      <Photo src={image} alt={imageAlt} class="about-img" sizes="(min-width: 900px) 40vw, 100vw" widths={[400, 600, 771]} />
+    </div>
+    {caption && <figcaption>{caption}</figcaption>}
+  </figure>
+  <div class="about-body">
+    {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+    <h2 class="about-title">{title}</h2>
+    {quote && <blockquote class="about-quote"><p>{quote}</p></blockquote>}
+    {text && <p class="about-text">{text}</p>}
+    {facts.length > 0 && (
+      <dl class="about-facts">
+        {facts.map((f) => <div><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+      </dl>
+    )}
+  </div>
+</div>

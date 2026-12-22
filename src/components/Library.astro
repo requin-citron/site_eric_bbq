@@ -6,6 +6,7 @@ import Hero from './widgets/Hero.astro';
 import Ribbon from './widgets/Ribbon.astro';
 import Buttons from './widgets/Buttons.astro';
 import Featured from './widgets/Featured.astro';
+import About from './widgets/About.astro';
 import Statement from './widgets/Statement.astro';
 import ProductGrid from './widgets/ProductGrid.astro';
 import Process from './widgets/Process.astro';
@@ -13,12 +14,13 @@ import MenuBoard from './widgets/MenuBoard.astro';
 import SpecTable from './widgets/SpecTable.astro';
 import Gallery from './widgets/Gallery.astro';
 import SiteFooter from './widgets/SiteFooter.astro';
-import { totem, appel, viandes, methode, barquette, organisateurs, technique, emporter, gallery } from '../data/site';
+import { eric, totem, appel, viandes, methode, barquette, organisateurs, technique, emporter, gallery } from '../data/site';
 ---
 <Widget name="SiteHeader · en-tête" id="header" bleed><SiteHeader /></Widget>
 <Widget name="Hero · bannière" id="hero" bleed><Hero /></Widget>
 <Widget name="Ribbon · bandeau défilant" id="ribbon" bleed><Ribbon /></Widget>
 <Widget name="Buttons, Badges · éléments de base" id="kit"><Buttons /></Widget>
+<Widget name="About · présentation d’Éric" id={eric.id}><About {...eric} /></Widget>
 <Widget name="Featured · 1. le totem" id={totem.id}><Featured {...totem} /></Widget>
 <Widget name="Statement · 2. l’appel" id={appel.id} bleed><Statement {...appel} /></Widget>
 <Widget name="ProductGrid · 3. les viandes" id={viandes.id}><ProductGrid {...viandes} /></Widget>

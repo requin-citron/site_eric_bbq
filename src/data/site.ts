@@ -18,10 +18,11 @@ import saucisses from '../assets/photos/saucisses-suspendues.jpg';
 import smokerAbri from '../assets/photos/smoker-abri.jpg';
 import smokerRemorque from '../assets/photos/smoker-remorque.jpg';
 import thermometre from '../assets/photos/thermometre.jpg';
+import ericService from '../assets/photos/eric-service.jpg';
 
 export const photos = {
   assiette, baton1, baton2, batonFumee, clients, epaule, etal, feu, filet, filet2,
-  firebox, fumoirChambre, fumoirFumee, poitrine, saucisses, smokerAbri, smokerRemorque, thermometre,
+  ericService, firebox, fumoirChambre, fumoirFumee, poitrine, saucisses, smokerAbri, smokerRemorque, thermometre,
 };
 
 export type Img = ImageMetadata;
@@ -35,6 +36,7 @@ export const brand = {
   services: 'Événements, rassemblements, marchés & vente directe',
   logo,
   nav: [
+    { label: 'Éric', href: '#eric' },
     { label: 'Le smoker', href: '#totem' },
     { label: 'Les viandes', href: '#viandes' },
     { label: 'Organisateurs', href: '#organisateurs' },
@@ -65,6 +67,24 @@ export const ribbon = [
 ];
 
 export const badges = ['Chêne breton', 'Porc élevé sur paille', 'Fumé 12 h', 'Sous vide', 'Low & slow'];
+
+// Présentation d'Éric (bio détaillée à compléter avec lui)
+export const eric = {
+  id: 'eric',
+  eyebrow: 'Derrière le smoker',
+  title: 'Éric, artisan du feu de bois',
+  quote: 'Vous gérez le public, je gère la braise.',
+  text: 'Du porc local, du chêne breton et du temps. Pas de sauce qui noie le produit — juste le bois et la matière.',
+  facts: [
+    { label: 'Métier', value: 'Artisan transformateur de viandes fumées' },
+    { label: 'Bois', value: 'Chêne breton' },
+    { label: 'Viande', value: 'Porc local élevé sur paille' },
+    { label: 'Zone', value: 'Côtes-d’Armor & Bretagne' },
+  ],
+  image: ericService,
+  imageAlt: 'Éric sert du porc effiloché aux clients, à côté de son smoker',
+  caption: 'Au service, à côté du smoker',
+};
 
 // 1. Le Totem visuel
 export const totem = {

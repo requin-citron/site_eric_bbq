@@ -187,7 +187,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gd-head { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .gd-head h2 { margin: 0; font-size: 1.6rem; }
 .gd-money { margin-left: auto; font-family: var(--font-label); font-size: 1.3rem; font-weight: 800; color: var(--accent); }
-.gd-close { width: 40px; height: 40px; background: none; border: 1px solid var(--line); color: var(--ink); font-size: 1rem; cursor: pointer; }
+.gd-close { margin-left: auto; width: 40px; height: 40px; background: none; border: 1px solid var(--line); color: var(--ink); font-size: 1rem; cursor: pointer; }
 .gd-close:hover { border-color: var(--accent); color: var(--accent); }
 .gd-body { padding: 8px 20px 16px; overflow-y: auto; }
 .gd-body h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 16px 0 8px; font-size: 1.1rem; }
@@ -230,3 +230,24 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
   .gd-body { padding: 4px 14px 14px; }
   .gd-list li { flex-wrap: wrap; }
 }
+
+/* ---------- Sauvegarde / remonter le temps ---------- */
+.game-resume { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--bg); font-size: .9rem; }
+.game-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gd-now { margin: 12px 0 4px; padding: 10px 12px; background: var(--bg); border-left: 3px solid var(--accent); font-size: .9rem; }
+.gd-now span { display: block; font-family: var(--font-label); font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+.gd-history li:first-child strong::after { content: ' · le plus récent'; font-weight: 400; font-size: .8rem; color: var(--muted); }
+.gd-foot--actions { display: flex; align-items: center; gap: 12px; }
+.gd-foot--actions p { margin: 0; flex: 1; }
+@media (max-width: 760px) { .gd-foot--actions { flex-wrap: wrap; } }
+
+/* ---------- Réglages ---------- */
+.game-settings {
+  height: 32px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; color: var(--ink); border: 1px solid var(--line); cursor: pointer;
+  font: inherit; font-size: .7rem;
+}
+.game-settings span { font-size: 1rem; line-height: 1; }
+.game-settings:hover { border-color: var(--accent); color: var(--accent); }
+.gd-sec + .gd-sec { margin-top: 8px; border-top: 1px solid var(--line); }
+.gd-sec > .btn { margin-top: 10px; }

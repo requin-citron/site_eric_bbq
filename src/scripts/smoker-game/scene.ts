@@ -1,7 +1,12 @@
 // Low & Slow Tycoon : la scène 3D (three.js).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { PRODUCTS, ZONE, hourOf, slotCount, statusOf, type ProductId, type State } from './game';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { FeteSquare } from './decor';
+import { PRODUCTS, ZONE, isOpen, slotCount, statusOf, type ProductId, type State } from './game';
 
 export type Pick =
   | { action: 'log' }
@@ -67,7 +72,11 @@ export class SmokerScene {
   private woodpile = new THREE.Group();
   private woodCount = -1;
   private bubbleTex = new Map<ProductId, THREE.CanvasTexture>();
-  private sky = new THREE.Color();
+  private composer: EffectComposer;
+  private bloom: UnrealBloomPass;
+  private decor: FeteSquare;
+  private embers: Puff[] = [];
+  private emberTimer = 0;
   private down = { x: 0, y: 0, t: 0 };
   private hovered: THREE.Object3D | null = null;
 
@@ -77,28 +86,29 @@ export class SmokerScene {
     private onHover: (label: string | null, x: number, y: number) => void,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     container.appendChild(this.renderer.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
     this.camera.position.set(2.6, 3.6, 8.4);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.set(0.9, 1.0, 0.6);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;
     this.controls.minDistance = 4.5;
-    this.controls.maxDistance = 14;
+    this.controls.maxDistance = 22;
     this.controls.minPolarAngle = 0.35;
     this.controls.maxPolarAngle = 1.45;
 
-    this.scene.fog = new THREE.Fog(0x0b0d12, 14, 40);
-    this.hemi = new THREE.HemisphereLight(0x8a9bb0, 0x2a2018, 0.4);
+    // Toujours la nuit : lune froide, lumières chaudes de la fête.
+    this.scene.fog = new THREE.Fog(0x161c2c, 24, 80);
+    this.hemi = new THREE.HemisphereLight(0x3a4a78, 0x1c150f, 0.9);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff1dd, 1);
-    this.sun.position.set(6, 10, 4);
+    this.sun = new THREE.DirectionalLight(0x9fb2ff, 0.9);
+    this.sun.position.set(-5, 12, 7);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
@@ -107,19 +117,29 @@ export class SmokerScene {
     this.fireLight = new THREE.PointLight(0xff7a1a, 0, 9, 1.6);
     this.fireLight.position.set(-1.85, 0.9, 0.9);
     this.scene.add(this.fireLight);
-    this.standLight = new THREE.PointLight(0xffc27a, 0, 8, 1.6);
+    this.standLight = new THREE.PointLight(0xffc27a, 5, 9, 1.6);
     this.standLight.position.set(TABLE.x, 2.3, TABLE.z);
     this.scene.add(this.standLight);
-    this.bulbs = new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffb15e, emissiveIntensity: 0 });
+    this.bulbs = new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffb15e, emissiveIntensity: 3 });
 
+    this.buildWorkLamp();
+    this.decor = new FeteSquare(true);
+    this.scene.add(this.decor.group);
     this.buildGround();
     const { lid, slits, ventDisc, dial } = this.buildSmoker();
     this.lid = lid; this.slits = slits; this.ventDisc = ventDisc; this.dial = dial;
     this.buildStand();
     this.totem = this.buildTotem();
     this.scene.add(this.woodpile);
-    this.buildTrees();
     this.buildSmokePool();
+    this.buildEmbers();
+
+    // Bloom : fait rayonner les ampoules, les fenêtres et la braise.
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.55, 0.82);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
 
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', (e) => { this.down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
@@ -146,6 +166,7 @@ export class SmokerScene {
     const { clientWidth: w, clientHeight: h } = this.container;
     if (!w || !h) return;
     this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
     this.camera.aspect = w / h;
     // Sur écran étroit, on recule pour garder le fumoir et le stand dans le cadre.
     this.camera.fov = w / h < 1 ? 58 : 42;
@@ -163,19 +184,16 @@ export class SmokerScene {
   /* ---------- Construction ---------- */
 
   private buildGround() {
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0x2b2620, roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
-    const gravel = new THREE.Mesh(new THREE.CircleGeometry(4.2, 40), new THREE.MeshStandardMaterial({ color: 0x3a342d, roughness: 1 }));
-    gravel.rotation.x = -Math.PI / 2;
-    gravel.position.set(0.6, 0.005, 0.6);
-    gravel.receiveShadow = true;
-    this.scene.add(gravel);
+    // Terre battue sous le fumoir (le reste de la place est pavé, voir decor.ts)
+    const dirt = new THREE.Mesh(new THREE.CircleGeometry(3.6, 40), new THREE.MeshStandardMaterial({ color: 0x2a241e, roughness: 1, transparent: true, opacity: 0.85 }));
+    dirt.rotation.x = -Math.PI / 2;
+    dirt.position.set(-0.8, 0.01, 0.4);
+    dirt.receiveShadow = true;
+    this.scene.add(dirt);
   }
 
   private buildSmoker() {
-    const steel = new THREE.MeshStandardMaterial({ color: 0x1c1b1a, metalness: 0.6, roughness: 0.55, side: THREE.DoubleSide });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x3a3632, metalness: 0.45, roughness: 0.5, side: THREE.DoubleSide });
     const inner = new THREE.MeshStandardMaterial({ color: 0x090807, roughness: 0.9, side: THREE.DoubleSide });
     const grateMat = new THREE.MeshStandardMaterial({ color: 0x55504a, metalness: 0.8, roughness: 0.4 });
     const smoker = new THREE.Group();
@@ -318,10 +336,14 @@ export class SmokerScene {
       c.fillStyle = '#ece5d8'; c.font = '600 30px "Barlow Condensed", Arial Narrow, sans-serif';
       c.fillText('LOW & SLOW · FUMÉ AU CHÊNE', 256, 126);
     });
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.6), new THREE.MeshStandardMaterial({ map: sign, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: 0.35 }));
-    board.position.set(-0.1, 2.15, 0);
-    board.rotation.y = Math.PI / 2;
-    stand.add(board);
+    // Enseigne lisible des deux côtés (clients d'un côté, joueur de l'autre)
+    const signMat = new THREE.MeshStandardMaterial({ map: sign, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: 0.12 });
+    for (const side of [1, -1]) {
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.6), signMat);
+      board.position.set(-0.1 + side * 0.01, 2.15, 0);
+      board.rotation.y = (side * Math.PI) / 2;
+      stand.add(board);
+    }
     for (const z of [-0.95, 0.95]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.45, 0.06), wood);
       post.position.set(-0.1, 1.22, z);
@@ -358,26 +380,6 @@ export class SmokerScene {
     return g;
   }
 
-  private buildTrees() {
-    const trunk = new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 1 });
-    const leaves = new THREE.MeshStandardMaterial({ color: 0x1d2a20, roughness: 1, flatShading: true });
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 26; i++) {
-      const a = rnd() * Math.PI * 2;
-      const d = 11 + rnd() * 12;
-      const x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (z > 6 && Math.abs(x) < 9) continue; // garder la vue dégagée côté caméra
-      const s = 0.8 + rnd() * 0.9;
-      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * s, 0.16 * s, 1.4 * s, 6), trunk);
-      t.position.set(x, 0.7 * s, z);
-      const c = new THREE.Mesh(new THREE.ConeGeometry(1.2 * s, 3.4 * s, 7), leaves);
-      c.position.set(x, 2.6 * s, z);
-      c.castShadow = true;
-      this.scene.add(t, c);
-    }
-  }
-
   private buildWoodpile(n: number) {
     this.woodpile.clear();
     const mat = new THREE.MeshStandardMaterial({ color: 0x6b4c33, roughness: 0.9 });
@@ -410,6 +412,51 @@ export class SmokerScene {
       sprite.visible = false;
       this.scene.add(sprite);
       this.puffs.push({ sprite, mat, vel: new THREE.Vector3(), life: 0, max: 1, size: 1, alive: false });
+    }
+  }
+
+  /** Baladeuse sur un mât à côté du fumoir : on y voit clair pour bosser la nuit. */
+  private buildWorkLamp() {
+    const g = new THREE.Group();
+    g.position.set(-3.2, 0, 2.3);
+    const wood = new THREE.MeshStandardMaterial({ color: 0x3b2e22, roughness: 0.9 });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.4, 8), wood);
+    pole.position.y = 1.7;
+    pole.castShadow = true;
+    g.add(pole);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6).rotateZ(Math.PI / 2), wood);
+    arm.position.set(0.55, 3.3, 0);
+    g.add(arm);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.2, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x2b2b2b, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
+    shade.position.set(1.1, 3.12, 0);
+    g.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3, 1.8) }));
+    bulb.position.set(1.1, 3.02, 0);
+    g.add(bulb);
+    this.scene.add(g);
+    const light = new THREE.SpotLight(0xffd29a, 40, 14, 0.9, 0.6, 1.4);
+    light.position.set(-2.1, 3.0, 2.3);
+    light.target.position.set(-0.6, 1.0, 0.2);
+    light.castShadow = true;
+    light.shadow.mapSize.set(1024, 1024);
+    this.scene.add(light, light.target);
+  }
+
+  private buildEmbers() {
+    const tex = canvasTexture(32, 32, (c) => {
+      const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.4, 'rgba(255,200,120,.8)');
+      g.addColorStop(1, 'rgba(255,120,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, 32, 32);
+    });
+    for (let i = 0; i < 50; i++) {
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(3, 1.4, 0.4) });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      sprite.scale.setScalar(0.06);
+      this.scene.add(sprite);
+      this.embers.push({ sprite, mat, vel: new THREE.Vector3(), life: 0, max: 1, size: 0.06, alive: false });
     }
   }
 
@@ -504,26 +551,21 @@ export class SmokerScene {
     return { mesh: g, mats };
   }
 
+  /** Vide les viandes et les clients affichés (nouvelle partie ou retour en arrière). */
+  reset() {
+    for (const e of this.meats.values()) this.scene.remove(e.mesh);
+    for (const w of this.walkers.values()) this.scene.remove(w.group);
+    this.meats.clear();
+    this.walkers.clear();
+    this.woodCount = -1;
+  }
+
   /* ---------- Mise à jour ---------- */
 
   update(s: State, dt: number, t: number) {
-    // Jour / nuit
-    const h = hourOf(s);
-    const day = Math.max(0, Math.sin(((h - 6) / 15) * Math.PI)) * (h > 6 && h < 21 ? 1 : 0);
-    const dusk = Math.max(0, 1 - Math.abs(h - 20.2) / 1.6) + Math.max(0, 1 - Math.abs(h - 6.8) / 1.2);
-    this.sky.setRGB(0.04 + day * 0.36, 0.045 + day * 0.4, 0.07 + day * 0.43);
-    this.sky.lerp(new THREE.Color(0.55, 0.28, 0.14), Math.min(0.6, dusk * 0.6));
-    this.scene.background = this.sky;
-    (this.scene.fog as THREE.Fog).color.copy(this.sky);
-    this.hemi.intensity = 0.25 + day * 1.1;
-    this.sun.intensity = 0.15 + day * 1.8;
-    const sunA = ((h - 6) / 15) * Math.PI;
-    this.sun.position.set(Math.cos(sunA) * 10, 3 + Math.max(0, Math.sin(sunA)) * 9, 4);
-    this.sun.color.setHSL(0.08, 0.6 * (1 - day) + 0.1, 0.85);
-    const night = 1 - day;
-    this.standLight.intensity = night * 4;
-    this.bulbs.emissiveIntensity = 0.3 + night * 2.5;
+    // La fête : le manège tourne et la foule est là tant que le stand est ouvert.
     this.totem.visible = s.upg.totem;
+    this.decor.update(dt, t, isOpen(s));
 
     // Feu
     const I = s.intensity;
@@ -562,6 +604,29 @@ export class SmokerScene {
       const size = p.size * (1 + k * 3.2);
       p.sprite.scale.set(size, size, 1);
       p.mat.opacity = p.sprite.userData.alpha * Math.min(1, k * 6) * (1 - k);
+    }
+
+    // Braises : quelques étincelles qui s'échappent du foyer et de la cheminée
+    this.emberTimer += dt;
+    const emberRate = I * 14;
+    while (emberRate > 0 && this.emberTimer > 1 / emberRate) {
+      this.emberTimer -= 1 / emberRate;
+      const e = this.embers.find((x) => !x.alive);
+      if (!e) break;
+      const fromStack = Math.random() < 0.6;
+      e.alive = true; e.life = 0; e.max = 0.8 + Math.random() * 1.4;
+      e.sprite.position.set(fromStack ? L / 2 + 0.12 : -L / 2 - 0.5 + (Math.random() - 0.5) * 0.4, fromStack ? CY + 1.5 : CY + 0.3, fromStack ? 0 : 0.52);
+      e.vel.set((Math.random() - 0.3) * 0.5, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 0.5);
+      e.sprite.visible = true;
+    }
+    if (emberRate === 0) this.emberTimer = 0;
+    for (const e of this.embers) {
+      if (!e.alive) continue;
+      e.life += dt;
+      if (e.life >= e.max) { e.alive = false; e.sprite.visible = false; continue; }
+      e.vel.x += Math.sin(t * 3 + e.max * 10) * dt * 0.8;
+      e.sprite.position.addScaledVector(e.vel, dt);
+      e.mat.opacity = (1 - e.life / e.max) * (0.6 + Math.random() * 0.4);
     }
 
     // Viandes sur la grille
@@ -635,7 +700,7 @@ export class SmokerScene {
     }
 
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    this.composer.render();
   }
 
   private drawDial(temp: number) {

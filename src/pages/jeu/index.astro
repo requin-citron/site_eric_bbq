@@ -21,6 +21,7 @@ import '../../styles/game.css';
           <button type="button" data-act="speed" data-arg="2" aria-pressed="false" title="Vitesse ×2 (2)">▶▶</button>
           <button type="button" data-act="speed" data-arg="4" aria-pressed="false" title="Vitesse ×4 (3)">▶▶▶</button>
         </div>
+        <button type="button" class="game-settings" data-act="open" data-arg="settings" title="Réglages (S)"><span aria-hidden="true">⚙</span> Réglages</button>
       </div>
 
       <div class="game-gauge" data-f="gauge">
@@ -48,8 +49,13 @@ import '../../styles/game.css';
             <li><strong>La viande</strong> : achète-la crue (bouton « Acheter »), elle part au frigo. Ouvre le couvercle pour poser ou sortir une pièce. Ouvert, il fait chuter la température.</li>
             <li><strong>Le stand</strong> : sors les pièces à point, sers les clients avant qu’ils s’en aillent, puis investis dans l’arbre de compétences.</li>
           </ul>
-          <p class="game-keys">Clic sur le foyer : une bûche · clic sur le fût : couvercle · clic sur un client : servir. Clavier : <kbd>B</kbd> bûche, <kbd>C</kbd> couvercle, <kbd>A</kbd> acheter, <kbd>U</kbd> améliorations, <kbd>Espace</kbd> pause.</p>
-          <button type="button" class="btn btn-primary" data-act="start">Allumer le fumoir</button>
+          <p class="game-keys">Clic sur le foyer : une bûche · clic sur le fût : couvercle · clic sur un client : servir. Clavier : <kbd>B</kbd> bûche, <kbd>C</kbd> couvercle, <kbd>A</kbd> acheter, <kbd>U</kbd> améliorations, <kbd>S</kbd> réglages, <kbd>Espace</kbd> pause.</p>
+          <p class="game-resume" data-f="resume" hidden></p>
+          <div class="game-actions">
+            <button type="button" class="btn btn-primary" data-act="start">Allumer le fumoir</button>
+            <button type="button" class="btn btn-ghost" data-act="new-game" hidden>Nouvelle partie</button>
+            <button type="button" class="btn btn-ghost" data-act="open" data-arg="settings" hidden>Réglages</button>
+          </div>
         </div>
       </div>
 
@@ -58,7 +64,10 @@ import '../../styles/game.css';
           <p class="eyebrow">Le feu est mort</p>
           <h2>Plus un sou, plus une bûche</h2>
           <p data-f="overStats"></p>
-          <button type="button" class="btn btn-primary" data-act="restart">Rallumer</button>
+          <div class="game-actions">
+            <button type="button" class="btn btn-primary" data-act="open" data-arg="settings">Revenir en arrière</button>
+            <button type="button" class="btn btn-ghost" data-act="new-game">Nouvelle partie</button>
+          </div>
         </div>
       </div>
 
@@ -123,6 +132,25 @@ import '../../styles/game.css';
       </header>
       <div class="gd-body tree" data-tree></div>
       <p class="gd-foot">Chaque branche se débloque de haut en bas. Jeu en pause pendant ce menu.</p>
+    </dialog>
+
+    <dialog class="gd" data-dlg="settings" aria-labelledby="gd-settings-title">
+      <header class="gd-head">
+        <h2 id="gd-settings-title">Réglages</h2>
+        <button type="button" class="gd-close" data-act="close" aria-label="Fermer">✕</button>
+      </header>
+      <div class="gd-body">
+        <section class="gd-sec">
+          <h3>Partie <small>sauvegardée automatiquement dans ce navigateur</small></h3>
+          <div data-current></div>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="new-game">Nouvelle partie</button>
+        </section>
+        <section class="gd-sec">
+          <h3>Remonter le temps <small>un point de retour toutes les 2 h de jeu ; revenir en arrière efface ce qui suit</small></h3>
+          <div data-rewind></div>
+        </section>
+      </div>
+      <p class="gd-foot">Jeu en pause pendant ce menu.</p>
     </dialog>
   </main>
 </Base>

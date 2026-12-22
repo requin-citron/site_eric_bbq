@@ -6,6 +6,7 @@ import {
   type MeatStatus, type ProductId, type State, type UpgradeId,
 } from './game';
 import { SmokerScene, type Pick } from './scene';
+import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
 const root = document.querySelector<HTMLElement>('[data-game]');
 if (root) start(root);
@@ -13,7 +14,12 @@ if (root) start(root);
 function start(root: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const field = (name: string) => root.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
-  let s: State = createState();
+  // Par défaut on reprend la partie sauvegardée (si elle n'est pas finie).
+  const saved = load();
+  let history: Snapshot[] = saved?.history ?? [];
+  let s: State = saved && !saved.current.over ? saved.current : createState();
+  let snapSlot = Math.floor(s.clock / SNAP_EVERY);
+  if (!history.length) pushSnapshot(history, s);
   let speed = 0;           // 0 = pause (écran d'accueil)
   let lastSpeed = 1;
   const BEST_KEY = 'low-slow-tycoon-best';
@@ -64,12 +70,11 @@ function start(root: HTMLElement) {
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
       case 'start': $('[data-intro]').hidden = true; setSpeed(1); break;
-      case 'restart':
-        s = createState();
-        for (const k of Object.keys(keys)) delete keys[k];
-        $('[data-over]').hidden = true;
-        setSpeed(1);
+      case 'new-game':
+        if (!s.over && history.length > 1 && !confirm('Effacer la partie en cours et recommencer à zéro ?')) break;
+        newGame();
         break;
+      case 'rewind': restore(Number(arg)); break;
     }
     refresh(true);
   });
@@ -84,6 +89,7 @@ function start(root: HTMLElement) {
     if (root.querySelector('dialog[open]')) return;
     if (k === 'a') { openDialog('shop'); return; }
     if (k === 'u') { openDialog('tree'); return; }
+    if (k === 's') { openDialog('settings'); return; }
     if (k === 'b') addLog(s);
     else if (k === 'c') toggleLid(s);
     else if (k === ' ') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
@@ -100,8 +106,53 @@ function start(root: HTMLElement) {
     root.querySelector<HTMLDialogElement>('dialog[open]')?.close();
     speedBeforeDialog = speed;
     setSpeed(0);
+    if (name === 'settings') renderSettings();
     refresh(true);
     dlg.showModal();
+    save(s, history);
+  }
+
+  /* ---------- Sauvegarde et retour en arrière ---------- */
+
+  function resetTo(next: State) {
+    s = next;
+    for (const k of Object.keys(keys)) delete keys[k];
+    scene.reset();
+    snapSlot = Math.floor(s.clock / SNAP_EVERY);
+    $('[data-intro]').hidden = true;
+    $('[data-over]').hidden = true;
+  }
+  function resume() {
+    speedBeforeDialog = lastSpeed;
+    const open = root.querySelector<HTMLDialogElement>('dialog[open]');
+    if (open) open.close(); else setSpeed(lastSpeed);
+  }
+  function newGame() {
+    history = [];
+    resetTo(createState());
+    pushSnapshot(history, s);
+    save(s, history);
+    lastSpeed = 1;
+    resume();
+  }
+  function restore(i: number) {
+    const h = history[i];
+    if (!h) return;
+    history = history.slice(0, i + 1); // le « futur » abandonné disparaît
+    resetTo(clone(h.state));
+    s.messages.push({ text: `Retour au ${snapLabel(h).toLowerCase()}.`, tone: 'info' });
+    save(s, history);
+    resume();
+  }
+  function renderSettings() {
+    const stars5 = (r: number) => '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r));
+    $('[data-current]').innerHTML = `
+      <p class="gd-now"><span>Partie en cours</span> <strong>Jour ${dayOf(s)} · ${clockLabel(s)}</strong> · ${euro(s.money)} · ${s.served} clients servis</p>`;
+    $('[data-rewind]').innerHTML = `
+      <ol class="gd-list gd-history">${history.map((h, i) => ({ h, i })).reverse().map(({ h, i }) => `
+        <li><div><strong>${snapLabel(h)}</strong><span>${euro(h.money)} · ${stars5(h.rep)} · ${h.served} clients servis</span></div>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="rewind" data-arg="${i}">Revenir ici</button></li>`).join('')}
+      </ol>`;
   }
   root.querySelectorAll<HTMLDialogElement>('dialog').forEach((d) => {
     d.addEventListener('close', () => { if (!root.querySelector('dialog[open]')) setSpeed(speedBeforeDialog); });
@@ -325,9 +376,28 @@ function start(root: HTMLElement) {
     set(field('overStats'), `${dayOf(s)} jour(s) tenus, ${s.served} clients servis, ${s.totalEarned} € encaissés. Record : ${best} €.`);
     $('[data-over]').hidden = false;
     setSpeed(0);
+    save(s, history);
   }
 
   /* ---------- Boucle ---------- */
+
+  let saveTimer = 0;
+  addEventListener('pagehide', () => save(s, history));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(s, history); });
+
+  // Écran d'accueil : « Continuer » si une partie existe.
+  if (saved) {
+    $('[data-intro] [data-act="open"][data-arg="settings"]').hidden = false;
+    if (!saved.current.over) {
+      const startBtn = $('[data-intro] [data-act="start"]');
+      startBtn.textContent = 'Continuer la partie';
+      $('[data-intro] [data-act="new-game"]').hidden = false;
+      const info = field('resume');
+      info.hidden = false;
+      info.textContent = `Partie en cours : jour ${dayOf(s)}, ${clockLabel(s)} · ${Math.floor(s.money)} € · ${s.served} clients servis.`;
+      startBtn.focus();
+    }
+  }
 
   let prev = performance.now();
   function frame(now: number) {
@@ -337,6 +407,9 @@ function start(root: HTMLElement) {
       // 1 s réelle = 5 min de jeu en ×1 ; sous-pas pour garder une simulation stable.
       let dh = (dt * 5 * speed) / 60;
       while (dh > 0) { const d = Math.min(dh, 0.02); step(s, d); dh -= d; }
+      const slot = Math.floor(s.clock / SNAP_EVERY);
+      if (slot !== snapSlot) { snapSlot = slot; pushSnapshot(history, s); }
+      if ((saveTimer += dt) > 2) { saveTimer = 0; save(s, history); }
       if (s.over && $('[data-over]').hidden) gameOver();
     }
     flushMessages();

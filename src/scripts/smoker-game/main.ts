@@ -172,6 +172,8 @@ function start(root: HTMLElement) {
     $('[data-intro]').hidden = true;
     $('[data-over]').hidden = true;
     $('[data-phase2]').hidden = true;
+    $('[data-nuke-end]').hidden = true;
+    root.classList.remove('is-nuke');
   }
   function resume() {
     speedBeforeDialog = lastSpeed;

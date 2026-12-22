@@ -56,6 +56,40 @@ export interface Look {
 
 const mat = (color: number, rough = 0.75) => new THREE.MeshStandardMaterial({ color, roughness: rough });
 
+/** Emblème parodique « U.R.S.S.A.F. » (création originale) : écusson rond, impression de dos, panneau. */
+function urssafTexture(kind: 'round' | 'back' | 'sign'): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d')!;
+  const font = (w: number, px: number) => `${w} ${px}px "Barlow Condensed", Arial Narrow, sans-serif`;
+  if (kind === 'round') {
+    c.width = c.height = 256;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#16306b'; g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.beginPath(); g.arc(128, 128, 98, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = font(800, 54); g.fillText('URSSAF', 128, 118);
+    g.fillStyle = '#ffd23f'; g.font = font(700, 24); g.fillText('€ À PAYER €', 128, 168);
+  } else if (kind === 'back') {
+    c.width = 512; c.height = 300;
+    g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 512, 300);
+    g.fillStyle = '#16306b'; g.fillRect(12, 12, 488, 276);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = font(800, 120); g.fillText('U.R.S.S.A.F.', 256, 130);
+    g.fillStyle = '#ffd23f'; g.font = font(700, 40); g.fillText('RECOUVREMENT', 256, 228);
+  } else {
+    c.width = 512; c.height = 208;
+    g.fillStyle = '#16306b'; g.beginPath(); g.roundRect(6, 6, 500, 196, 26); g.fill();
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 10; g.stroke();
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = font(800, 96); g.fillText('U.R.S.S.A.F.', 256, 92);
+    g.fillStyle = '#ffd23f'; g.font = font(700, 34); g.fillText('BOSS FINAL · COTISATIONS DUES', 256, 166);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 /* ---------- Le combattant ---------- */
 
 export class Fighter {
@@ -132,17 +166,17 @@ export class Fighter {
       part('tie', new THREE.BoxGeometry(0.04, 0.24, 0.012), new THREE.MeshStandardMaterial({ color: look.tie ?? 0x8c1d18, roughness: 0.5 }), chest, 0, 0.15, 0.15).rotation.x = -0.08;
     }
     if (look.badge === 'urssaf') {
-      // Écusson parodique (dessin original, ce n'est pas le logo de l'organisme)
-      const c = document.createElement('canvas'); c.width = c.height = 128;
-      const g = c.getContext('2d')!;
-      g.fillStyle = '#f2efe8'; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#1c2b4a'; g.lineWidth = 6; g.stroke();
-      g.fillStyle = '#1c2b4a'; g.textAlign = 'center';
-      g.font = '800 24px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText('U.R.S.S.A.F.', 64, 58);
-      g.font = '700 13px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText('COTISATIONS', 64, 78); g.fillText('DUES', 64, 93);
-      g.fillStyle = '#b3261e'; g.fillRect(28, 64, 72, 3);
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      part('badge', new THREE.CircleGeometry(0.06, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), chest, 0.1, 0.24, 0.155).rotation.x = -0.12;
+      // Emblème parodique (dessin original, ce n'est pas le logo de l'organisme), bien visible sous tous les angles :
+      // 1. grand écusson sur la poitrine, 2. impression géante dans le dos, 3. panneau flottant au-dessus de la tête.
+      const unlit = (tex: THREE.Texture) => new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.95, 0.95, 0.95), transparent: true });
+      part('badge', new THREE.CircleGeometry(0.1, 32), unlit(urssafTexture('round')), chest, 0.0, 0.2, 0.158).rotation.x = -0.1;
+      const back = part('badge', new THREE.PlaneGeometry(0.4, 0.24), unlit(urssafTexture('back')), chest, 0, 0.18, -0.15);
+      back.rotation.y = Math.PI; back.rotation.x = 0.08;
+      const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: urssafTexture('sign'), color: new THREE.Color(0.85, 0.85, 0.85), depthTest: false, transparent: true }));
+      sign.scale.set(0.62, 0.25, 1);
+      sign.position.set(0, 0.48, 0);
+      sign.renderOrder = 10;
+      head.add(sign);
     }
 
     // Ceinture et nœud, avec deux pans qui flottent

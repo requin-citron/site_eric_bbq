@@ -148,8 +148,8 @@ function start(root: HTMLElement) {
     refresh(true);
   }));
 
-  const vent = $<HTMLInputElement>('[data-vent]');
-  vent.addEventListener('input', () => { setVent(s, Number(vent.value) / 100); refresh(true); });
+  // Le clapet se règle en faisant glisser la manette sur le foyer (3D)
+  scene.onVent = (v) => { setVent(s, v); refresh(true); };
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -157,6 +157,7 @@ function start(root: HTMLElement) {
     const k = e.key.toLowerCase();
     if (root.querySelector('dialog[open]') || dojo.isOpen() || fair.isOpen()) return;
     if (k === 't') { fair.open(); return; }
+    if (k === '-' || k === '+' || k === '=') { setVent(s, s.vent + (k === '-' ? -0.05 : 0.05)); refresh(true); return; }
     if (k === 'v' && canCallThief(s)) { callThief(s); refresh(true); return; }
     if (k === 'a') { openDialog('shop'); return; }
     if (k === 'u') { openDialog('tree'); return; }
@@ -291,7 +292,6 @@ function start(root: HTMLElement) {
     set(field('logs'), `(${s.logs})`);
     set(field('lidBtn'), s.lid ? 'Fermer le couvercle' : 'Ouvrir le couvercle');
     field('lidBtn').setAttribute('aria-pressed', String(s.lid));
-    if (document.activeElement !== vent) vent.value = String(Math.round(s.vent * 100));
     set(field('vent'), `${Math.round(s.vent * 100)} %`);
 
     if (!force && (uiTimer -= 1) > 0) return;

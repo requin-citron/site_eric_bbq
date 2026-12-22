@@ -193,11 +193,10 @@ const { saveKey } = Astro.props;
         <button type="button" class="btn btn-primary btn-sm" data-act="log">Remettre une bûche <span data-f="logs"></span></button>
         <button type="button" class="btn btn-ghost btn-sm" data-act="lid" data-f="lidBtn" aria-pressed="false">Ouvrir le couvercle</button>
       </div>
-      <label class="gp-vent">
+      <div class="gp-vent">
         <span>Clapet d’air <output data-f="vent"></output></span>
-        <input type="range" min="0" max="100" step="1" data-vent />
-        <small>Fermé : le bois dure, la fumée s’encrasse. Ouvert : plus chaud, plus propre, plus gourmand.</small>
-      </label>
+        <small>Tire la <strong>manette rouge sur le foyer</strong>, vers la gauche pour fermer, vers la droite pour ouvrir. Fermé : le bois dure, la fumée s’encrasse. Ouvert : plus chaud, plus propre, plus gourmand.</small>
+      </div>
     </section>
 
     <section class="gp-sec">

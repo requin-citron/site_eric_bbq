@@ -99,6 +99,13 @@ export class SmokerScene {
   private smokeCloud!: Cloud;
   private emberCloud!: Cloud;
   private down = { x: 0, y: 0, t: 0 };
+  /** Clapet d'air réglable directement sur le foyer (manette à faire glisser). */
+  private damper!: { lever: THREE.Group; knob: THREE.MeshStandardMaterial; hit: THREE.Mesh; label: THREE.Sprite; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; pivot: THREE.Object3D; shown: number; pct: number };
+  private draggingVent = false;
+  private portrait: boolean | null = null;
+  private ventHint = true;
+  /** Appelé quand le joueur fait glisser la manette du clapet (valeur 0–1). */
+  onVent: (v: number) => void = () => {};
   private hovered: THREE.Object3D | null = null;
 
   constructor(
@@ -165,7 +172,30 @@ export class SmokerScene {
     this.composer.addPass(new OutputPass());
 
     const el = this.renderer.domElement;
-    el.addEventListener('pointerdown', (e) => { this.down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    el.addEventListener('pointerdown', (e) => {
+      this.down = { x: e.clientX, y: e.clientY, t: performance.now() };
+      if (this.mode !== 'square') return;
+      if (this.pick(e)?.userData.drag === 'vent') {
+        // On prend la main avant la caméra : pas de rotation pendant qu'on règle le clapet
+        e.stopImmediatePropagation();
+        this.draggingVent = true;
+        this.controls.enabled = false;
+        try { el.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché : sans gravité */ }
+        this.dragVent(e);
+      }
+    }, { capture: true });
+    el.addEventListener('pointermove', (e) => { if (this.draggingVent) { e.stopImmediatePropagation(); this.dragVent(e); } }, { capture: true });
+    const endDrag = (e: PointerEvent) => {
+      if (!this.draggingVent) return;
+      e.stopImmediatePropagation();
+      this.draggingVent = false;
+      this.controls.enabled = this.mode === 'square';
+      try { if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); } catch { /* idem */ }
+      this.down.t = 0; // ce n'était pas un clic
+      if (this.ventHint) { this.ventHint = false; try { localStorage.setItem('vent-hint-done', '1'); } catch { /* sans importance */ } }
+    };
+    el.addEventListener('pointerup', endDrag, { capture: true });
+    el.addEventListener('pointercancel', endDrag, { capture: true });
     el.addEventListener('pointerup', (e) => {
       if (this.mode !== 'square') return;
       if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 6 || performance.now() - this.down.t > 500) return;
@@ -195,6 +225,18 @@ export class SmokerScene {
     // Sur écran étroit, on recule pour garder le fumoir et le stand dans le cadre.
     this.camera.fov = w / h < 1 ? 58 : 42;
     this.camera.updateProjectionMatrix();
+    // Téléphone (écran en hauteur) : manette du clapet plus grosse et fumoir recentré, pour l'attraper au doigt
+    const portrait = w / h < 1;
+    if (this.damper && portrait !== this.portrait) {
+      this.portrait = portrait;
+      const d = this.damper;
+      d.pivot.scale.setScalar(portrait ? 2.2 : 1);          // cadran et levier bien visibles
+      d.hit.scale.setScalar(portrait ? 1.4 : 1);            // zone de prise encore plus large que le pommeau
+      d.label.scale.set(0.62 * (portrait ? 1.35 : 1), 0.23 * (portrait ? 1.35 : 1), 1);
+      this.controls.target.set(portrait ? -0.4 : 0.9, 1.1, portrait ? 0.4 : 0.6);
+      if (portrait) this.camera.position.set(1.6, 3.6, 7.2);   // un peu plus près du fumoir
+      this.controls.update();
+    }
     this.dojo?.resize(w / h);
     this.brawl?.resize(w / h);
     this.nuke?.resize(w / h);
@@ -304,6 +346,7 @@ export class SmokerScene {
     ventDisc.position.set(-0.52, -0.1, 0);
     fb.add(ventDisc);
     smoker.add(tag(fb, { action: 'log' }, 'Foyer : ajouter une bûche'));
+    this.buildDamper(smoker, fb.position);
 
     // Cheminée
     const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.9, 16), steel);
@@ -621,6 +664,115 @@ export class SmokerScene {
     this.resize();
   }
 
+  /**
+   * La manette du clapet : un cadran en demi-lune posé sur le foyer, de « FERMÉ » (gauche) à « OUVERT »
+   * (droite), et un levier à pommeau rouge qu'on fait glisser à la souris ou au doigt.
+   */
+  private buildDamper(smoker: THREE.Group, fbPos: THREE.Vector3) {
+    try { this.ventHint = localStorage.getItem('vent-hint-done') !== '1'; } catch { /* défaut : on montre l'indice */ }
+    const R = 0.34;
+    const pivot = new THREE.Group();
+    pivot.position.set(fbPos.x, fbPos.y + 0.475 + 0.012, fbPos.z + 0.06);
+    smoker.add(pivot);
+    // Cadran (texture : arc bleu → orange, graduations, textes)
+    const dial = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const g = c.getContext('2d')!;
+      g.translate(256, 256);
+      g.fillStyle = '#1b1917'; g.beginPath(); g.arc(0, 0, 250, 0, Math.PI); g.closePath(); g.fill();
+      const grad = g.createLinearGradient(-230, 0, 230, 0);
+      grad.addColorStop(0, '#4f86c6'); grad.addColorStop(0.5, '#d9b23a'); grad.addColorStop(1, '#ff6300');
+      g.strokeStyle = grad; g.lineWidth = 34; g.beginPath(); g.arc(0, 0, 205, 0.04, Math.PI - 0.04); g.stroke();
+      g.strokeStyle = '#ece5d8'; g.lineWidth = 4;
+      for (let i = 0; i <= 10; i++) {
+        const a = Math.PI - (i / 10) * Math.PI;
+        const r1 = i % 5 === 0 ? 150 : 168;
+        g.beginPath(); g.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); g.lineTo(Math.cos(a) * 185, Math.sin(a) * 185); g.stroke();
+      }
+      g.fillStyle = '#ece5d8'; g.font = '800 34px "Barlow Condensed", Arial Narrow, sans-serif'; g.textAlign = 'center';
+      g.save(); g.translate(-150, 40); g.fillText('FERMÉ', 0, 0); g.restore();
+      g.save(); g.translate(150, 40); g.fillText('OUVERT', 0, 0); g.restore();
+      g.fillStyle = '#a39a8c'; g.font = '700 26px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText('CLAPET', 0, 120);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      return t;
+    })();
+    // Demi-disque côté avant (vers la caméra), face vers le haut
+    const plate = new THREE.Mesh(new THREE.CircleGeometry(R, 48, Math.PI, Math.PI).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dial, roughness: 0.6, metalness: 0.2 }));
+    plate.receiveShadow = true;
+    pivot.add(plate);
+    // Levier
+    const lever = new THREE.Group();
+    pivot.add(lever);
+    const steel = new THREE.MeshStandardMaterial({ color: 0x9a948c, metalness: 0.8, roughness: 0.35 });
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(R * 0.92, 0.025, 0.035), steel);
+    arm.position.set(R * 0.46, 0.03, 0);
+    arm.castShadow = true;
+    lever.add(arm);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 16), steel);
+    hub.position.y = 0.025;
+    lever.add(hub);
+    const knob = new THREE.MeshStandardMaterial({ color: 0xc0281e, emissive: 0xff3b1f, emissiveIntensity: 0, roughness: 0.4 });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14), knob);
+    ball.position.set(R * 0.92, 0.06, 0);
+    ball.castShadow = true;
+    lever.add(ball);
+    // Zone de prise invisible, plus large que le pommeau (doigt sur téléphone)
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.copy(ball.position);
+    lever.add(hit);
+    for (const o of [ball, hit, arm, hub, plate]) { o.userData.drag = 'vent'; o.userData.pick = { action: 'none' }; o.userData.label = 'Clapet d’air : faire glisser la manette'; }
+    // Étiquette flottante (valeur pendant le réglage)
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+    const ctx = c.getContext('2d')!;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, opacity: 0 }));
+    label.scale.set(0.62, 0.23, 1);
+    label.position.set(0, 0.42, 0);
+    label.renderOrder = 10;
+    pivot.add(label);
+    this.damper = { lever, knob, hit, label, ctx, tex, pivot, shown: 0, pct: -1 };
+  }
+
+  /** Glisser la manette : point visé sur le plan du cadran → angle → ouverture du clapet. */
+  private dragVent(e: PointerEvent) {
+    const d = this.damper;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(this.pointer, this.camera);
+    const center = d.pivot.getWorldPosition(new THREE.Vector3());
+    const hitP = new THREE.Vector3();
+    if (!this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -center.y), hitP)) return;
+    const lx = hitP.x - center.x, lz = hitP.z - center.z;
+    let a = Math.atan2(lz, lx);             // π = gauche (fermé), π/2 = devant, 0 = droite (ouvert)
+    if (a < 0) a = lx > 0 ? 0 : Math.PI;     // derrière le cadran : on reste en butée
+    this.onVent(Math.min(1, Math.max(0, 1 - a / Math.PI)));
+    d.shown = 1.4;
+  }
+
+  /** Met à jour la manette (position, indice qui pulse, étiquette). */
+  private updateDamper(vent: number, dt: number, t: number) {
+    const d = this.damper;
+    const a = Math.PI * (1 - vent);
+    d.lever.rotation.y += (-a - d.lever.rotation.y) * Math.min(1, dt * (this.draggingVent ? 30 : 10));
+    d.knob.emissiveIntensity = this.draggingVent ? 0.9 : this.ventHint ? 0.35 + Math.sin(t * 4) * 0.3 : (this.hovered?.userData.drag === 'vent' ? 0.5 : 0.1);
+    d.shown = Math.max(0, d.shown - dt);
+    const show = this.draggingVent || d.shown > 0 || this.hovered?.userData.drag === 'vent';
+    const mat = d.label.material as THREE.SpriteMaterial;
+    mat.opacity += ((show ? 1 : 0) - mat.opacity) * Math.min(1, dt * 8);
+    const pct = Math.round(vent * 100);
+    if (pct !== d.pct) {
+      d.pct = pct;
+      const g = d.ctx;
+      g.clearRect(0, 0, 256, 96);
+      g.fillStyle = 'rgba(19,17,16,.9)'; g.beginPath(); g.roundRect(4, 4, 248, 88, 14); g.fill();
+      g.strokeStyle = '#ff6300'; g.lineWidth = 4; g.stroke();
+      g.fillStyle = '#ece5d8'; g.textAlign = 'center';
+      g.font = '700 26px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText('CLAPET D’AIR', 128, 36);
+      g.fillStyle = '#ff6300'; g.font = '800 40px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText(`${pct} %`, 128, 78);
+      d.tex.needsUpdate = true;
+    }
+  }
+
   /** Téléporte la caméra au dojo, ou ramène sur la place. */
   setMode(mode: 'square' | 'dojo' | 'brawl' | 'fair') {
     const { clientWidth: w, clientHeight: h } = this.container;
@@ -748,6 +900,7 @@ export class SmokerScene {
     this.fireLight.intensity = I * 7 * flicker;
     this.slits.emissiveIntensity = (0.2 + I * 2.6) * (s.fuel > 0 ? flicker : 0);
     this.ventDisc.rotation.x = s.vent * Math.PI * 0.6;
+    this.updateDamper(s.vent, dt, t);
 
     // Couvercle
     const targetAngle = s.lid ? -1.75 : 0;

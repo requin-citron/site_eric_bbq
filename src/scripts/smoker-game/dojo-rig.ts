@@ -48,6 +48,7 @@ export interface Look {
   gloves: boolean;    // gants de boxe
   mongkol: boolean;   // bandeau de boxe thaï
   shorts: boolean;    // short (torse nu)
+  hood?: boolean;     // capuche et masque (voleur)
 }
 
 const mat = (color: number, rough = 0.75) => new THREE.MeshStandardMaterial({ color, roughness: rough });
@@ -111,6 +112,11 @@ export class Fighter {
       part('eye', new THREE.SphereGeometry(0.012, 8, 6), m.dark, head, 0.038 * sx, 0.1, 0.095);
     }
     part('hair', new THREE.SphereGeometry(0.11, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2.1), m.hair, head, 0, 0.1, -0.01, 0.95, 1, 1.02);
+    if (look.hood) {
+      // Capuche (ouverte devant) et bandana sur le bas du visage
+      part('top', new THREE.SphereGeometry(0.135, 18, 14, Math.PI * 0.62, Math.PI * 1.76, 0, Math.PI * 0.62), m.top, head, 0, 0.07, -0.01, 1, 1.12, 1.05);
+      part('mask', new THREE.SphereGeometry(0.1, 14, 10, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.3), m.dark, head, 0, 0.065, 0.012, 0.98, 1.1, 1.02);
+    }
     if (look.mongkol) {
       part('mongkol', new THREE.TorusGeometry(0.1, 0.014, 8, 24).rotateX(Math.PI / 2), m.red, head, 0, 0.13, 0);
       part('mongkol', new THREE.CylinderGeometry(0.01, 0.02, 0.14, 6).rotateX(-1.1), m.red, head, 0, 0.17, -0.12);
@@ -139,9 +145,10 @@ export class Fighter {
     for (const s of ['l', 'r'] as const) {
       const sx = s === 'l' ? 1 : -1;
       const arm = g(`${s}Arm`, chest, 0.2 * sx, 0.27);
-      part(look.gi ? 'top' : 'skin', cap(look.gi ? 0.058 : 0.052, 0.17), look.gi ? m.top : m.skin, arm, 0, -0.13, 0);
+      const sleeves = look.gi || look.hood;
+      part(sleeves ? 'top' : 'skin', cap(sleeves ? 0.058 : 0.052, 0.17), sleeves ? m.top : m.skin, arm, 0, -0.13, 0);
       const fore = g(`${s}Fore`, arm, 0, -0.28);
-      part(look.gi ? 'top' : 'skin', cap(look.gi ? 0.05 : 0.043, 0.16), look.gi ? m.top : m.skin, fore, 0, -0.12, 0);
+      part(sleeves ? 'top' : 'skin', cap(sleeves ? 0.05 : 0.043, 0.16), sleeves ? m.top : m.skin, fore, 0, -0.12, 0);
       const hand = g(`${s}Hand`, fore, 0, -0.26);
       if (look.gloves) part('glove', new THREE.SphereGeometry(0.068, 14, 12), m.glove, hand, 0, -0.04, 0.01, 1, 1.15, 1.1);
       else part('skin', new THREE.BoxGeometry(0.07, 0.09, 0.05), m.skin, hand, 0, -0.04, 0.005);
@@ -156,7 +163,8 @@ export class Fighter {
       const thigh = g(`${s}Thigh`, hips, 0.095 * sx, -0.04);
       part(look.shorts ? 'bottom' : look.gi ? 'bottom' : 'bottom', cap(look.gi ? 0.085 : 0.078, 0.26), m.bottom, thigh, 0, -0.2, 0);
       const shin = g(`${s}Shin`, thigh, 0, -0.43);
-      part(look.gi ? 'bottom' : 'skin', cap(look.gi ? 0.068 : 0.058, 0.28), look.gi ? m.bottom : m.skin, shin, 0, -0.2, 0);
+      const covered = look.gi || look.hood; // kimono ou jean
+      part(covered ? 'bottom' : 'skin', cap(covered ? 0.066 : 0.058, 0.28), covered ? m.bottom : m.skin, shin, 0, -0.2, 0);
       part(look.gi ? 'bottom' : 'skin', new THREE.SphereGeometry(0.06, 10, 8), look.gi ? m.bottom : m.skin, shin, 0, 0, 0); // genou
       const foot = g(`${s}Foot`, shin, 0, -0.42);
       part('skin', new THREE.BoxGeometry(0.085, 0.055, 0.21), m.skin, foot, 0, -0.02, 0.055);

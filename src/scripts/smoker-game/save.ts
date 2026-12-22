@@ -29,6 +29,7 @@ export function revive(raw: unknown): State | null {
     slots: Array.isArray(o.slots) ? o.slots : base.slots,
     stock: Array.isArray(o.stock) ? o.stock : [],
     customers: Array.isArray(o.customers) ? o.customers : [],
+    thief: o.thief && typeof o.thief === 'object' ? o.thief : null,
     messages: [],
   };
 }

@@ -23,6 +23,8 @@ const LOOKS: Record<CombatId, { player: Look; partner: Look }> = {
     partner: { skin: 0xb58b6c, top: 0xb58b6c, bottom: 0x7a1f1a, belt: 0x7a1f1a, glove: 0x7a1f1a, hair: 0x8a6a3a, gi: false, gloves: true, mongkol: false, shorts: true },
   },
 };
+/** Le voleur : sweat à capuche, jean, bandana. */
+export const THIEF_LOOK: Look = { skin: 0xb98a68, top: 0x23252b, bottom: 0x2e3a52, belt: 0x23252b, glove: 0xb98a68, hair: 0x1a1a1a, gi: false, gloves: false, mongkol: false, shorts: false, hood: true };
 const SENSEI: Look = { skin: 0xd2a684, top: 0x141414, bottom: 0x141414, belt: 0xb3261e, glove: 0xd2a684, hair: 0xdedede, gi: true, gloves: false, mongkol: false, shorts: false };
 
 function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
@@ -40,19 +42,37 @@ interface Particle { s: THREE.Sprite; v: THREE.Vector3; life: number; max: numbe
 interface Ring { m: THREE.Mesh; life: number; max: number; size: number; alive: boolean; flat: boolean }
 type ShotName = Shot | 'intro' | 'close' | 'outro';
 
+export interface ArenaOptions {
+  /** Scène où jouer (par défaut : une salle de dojo à part). */
+  scene?: THREE.Scene;
+  /** Centre du combat dans cette scène. */
+  origin?: THREE.Vector3;
+  /** Construire la salle du dojo (murs, tatamis, lumières, sensei). */
+  room?: boolean;
+}
+
+/**
+ * Le dojo, et plus généralement une « arène » de combat : deux combattants, une caméra de cinéma,
+ * des effets. Sans salle (`room: false`), elle s'installe dans une scène existante (la place des fêtes).
+ */
 export class Dojo {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
+  readonly scene: THREE.Scene;
+  readonly camera = new THREE.PerspectiveCamera(40, 1, 0.05, 140);
+  /** Tout ce qui appartient au combat (combattants, effets, éclairage), pour pouvoir le masquer d'un coup. */
+  readonly root = new THREE.Group();
+  private o: THREE.Vector3;
+  private room: boolean;
+  private opponent: 'partner' | 'thief' = 'partner';
   player: Fighter;
   partner: Fighter;
-  private sensei: Fighter;
+  private sensei: Fighter | null = null;
   /** Effets sonores (branchés par l'interface). */
   onSfx: (k: Sfx) => void = () => {};
   /** Flash blanc plein écran (finisher). */
   onFlash: () => void = () => {};
 
-  private hemi: THREE.HemisphereLight;
-  private key: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight | null = null;
+  private key: THREE.DirectionalLight | null = null;
   private rim: THREE.DirectionalLight;
   private spot: THREE.SpotLight;
   private lanterns: THREE.PointLight[] = [];
@@ -77,40 +97,53 @@ export class Dojo {
 
   private active: { note: Note; m: Move3D; judged: Judgement | null; hitSeen: boolean; reacted: boolean } | null = null;
 
-  constructor() {
+  constructor(opts: ArenaOptions = {}) {
+    this.room = opts.room ?? true;
+    this.o = opts.origin?.clone() ?? new THREE.Vector3();
+    this.scene = opts.scene ?? new THREE.Scene();
     const s = this.scene;
-    s.background = new THREE.Color(0x0d0907);
-    s.fog = new THREE.Fog(0x0d0907, 10, 26);
-    this.hemi = new THREE.HemisphereLight(0xffe2c0, 0x2a1a10, 0.85);
-    s.add(this.hemi);
-    this.key = new THREE.DirectionalLight(0xfff0dc, 1.5);
-    this.key.position.set(3, 8, 5);
-    this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
-    this.key.shadow.bias = -0.0005;
-    Object.assign(this.key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
-    s.add(this.key);
+    s.add(this.root);
+    const o = this.o;
+    if (this.room) {
+      s.background = new THREE.Color(0x0d0907);
+      s.fog = new THREE.Fog(0x0d0907, 10, 26);
+      this.hemi = new THREE.HemisphereLight(0xffe2c0, 0x2a1a10, 0.85);
+      s.add(this.hemi);
+      this.key = new THREE.DirectionalLight(0xfff0dc, 1.5);
+      this.key.position.set(3, 8, 5);
+      this.key.castShadow = true;
+      this.key.shadow.mapSize.set(2048, 2048);
+      this.key.shadow.bias = -0.0005;
+      Object.assign(this.key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
+      s.add(this.key);
+    }
     this.rim = new THREE.DirectionalLight(0x8fb4ff, 0);
-    this.rim.position.set(-2, 3, -6);
-    s.add(this.rim);
+    this.rim.position.set(o.x - 2, 3, o.z - 6);
+    this.rim.target.position.copy(o);
     this.spot = new THREE.SpotLight(0xffd9a8, 0, 14, 0.55, 0.5, 1.2);
-    this.spot.position.set(0, 7, 1);
-    this.spot.target.position.set(0, 0, 0);
-    this.spot.castShadow = true;
+    this.spot.position.set(o.x, 7, o.z + 1);
+    this.spot.target.position.copy(o);
+    this.spot.castShadow = this.room;
     this.spot.shadow.mapSize.set(1024, 1024);
-    s.add(this.spot, this.spot.target);
+    this.root.add(this.rim, this.rim.target, this.spot, this.spot.target);
 
-    this.buildRoom();
+    if (this.room) this.buildRoom();
     this.player = new Fighter(LOOKS.muay.player);
     this.partner = new Fighter(LOOKS.muay.partner);
-    this.sensei = new Fighter(SENSEI);
-    this.sensei.place(-3.4, -2.6, 0.55);
-    this.sensei.setStance(STANCES.relax);
-    this.sensei.snap();
-    s.add(this.player.root, this.partner.root, this.sensei.root);
+    this.root.add(this.player.root, this.partner.root);
+    if (this.room) {
+      this.sensei = new Fighter(SENSEI);
+      this.sensei.place(-3.4, -2.6, 0.55);
+      this.sensei.setStance(STANCES.relax);
+      this.sensei.snap();
+      this.root.add(this.sensei.root);
+    }
     this.buildFx();
     this.setDiscipline('muay', 0);
   }
+
+  /** Adversaire : le partenaire d'entraînement, ou un voleur. */
+  setOpponent(kind: 'partner' | 'thief') { this.opponent = kind; }
 
   /* ---------- La salle ---------- */
 
@@ -223,17 +256,17 @@ export class Dojo {
     });
     for (let i = 0; i < 90; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: new THREE.Color(3, 2, 1) }));
-      s.visible = false; this.scene.add(s);
+      s.visible = false; this.root.add(s);
       this.sparks.push({ s, v: new THREE.Vector3(), life: 0, max: 1, size: 0.05, grav: -7, alive: false });
     }
     for (let i = 0; i < 40; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, depthWrite: false, transparent: true, color: 0xb59a7a, opacity: 0 }));
-      s.visible = false; this.scene.add(s);
+      s.visible = false; this.root.add(s);
       this.dust.push({ s, v: new THREE.Vector3(), life: 0, max: 1, size: 0.3, grav: 0.2, alive: false });
     }
     for (let i = 0; i < 8; i++) {
       const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 1.6, 0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      m.visible = false; this.scene.add(m);
+      m.visible = false; this.root.add(m);
       this.rings.push({ m, life: 0, max: 0.3, size: 1, alive: false, flat: false });
     }
   }
@@ -280,12 +313,12 @@ export class Dojo {
   setDiscipline(id: CombatId, level: number) {
     const L = LOOKS[id];
     // Les tenues changent la forme (kimono ↔ short, gants) : on recrée les deux combattants
-    const make = (look: Look, x: number, ry: number) => { const f = new Fighter(look); f.place(x, 0.2, ry); return f; };
-    this.scene.remove(this.player.root, this.partner.root);
+    const make = (look: Look, x: number, ry: number) => { const f = new Fighter(look); f.place(this.o.x + x, this.o.z + 0.2, ry); return f; };
+    this.root.remove(this.player.root, this.partner.root);
     this.player.dispose(); this.partner.dispose();
     this.player = make({ ...L.player, belt: id === 'bjj' ? BELTS[level] : L.player.belt }, -0.85, Math.PI / 2);
-    this.partner = make(L.partner, 0.85, -Math.PI / 2);
-    this.scene.add(this.player.root, this.partner.root);
+    this.partner = make(this.opponent === 'thief' ? THIEF_LOOK : L.partner, 0.85, -Math.PI / 2);
+    this.root.add(this.player.root, this.partner.root);
     this.player.onEvent = (ev) => this.onPlayerEvent(ev);
     this.partner.onEvent = (ev) => this.onPartnerEvent(ev);
     this.player.setStance(STANCES[id]);
@@ -386,16 +419,18 @@ export class Dojo {
   }
 
   /** Fin du cours : salut, la lumière revient, le sensei acquiesce si c'est réussi. */
-  endLesson(passed: boolean) {
+  endLesson(passed: boolean, bow = true) {
     this.lessonOn = false;
     this.active = null;
     this.slowmo = 0;
     setTimeout(() => {
-      this.player.snap(); this.partner.snap();
-      this.player.play(BOW, { blend: 0.01 });
-      this.partner.play(BOW, { blend: 0.01 });
+      if (bow) {
+        this.player.snap(); this.partner.snap();
+        this.player.play(BOW, { blend: 0.01 });
+        this.partner.play(BOW, { blend: 0.01 });
+      }
       this.setShot('outro', true);
-      if (passed) setTimeout(() => this.sensei.play(NOD), 600);
+      if (passed && this.sensei) setTimeout(() => this.sensei?.play(NOD), 600);
     }, 900);
   }
 
@@ -434,9 +469,9 @@ export class Dojo {
       case 'top': return { pos: v(mid.x + 0.4, 4.4, mid.z + 1.8), look: v(mid.x + 0.2, 0.2, mid.z), fov: 44 };
       case 'orbit': { const a = t * 0.35; return { pos: v(mid.x + Math.sin(a) * 3.6, 1.5, mid.z + Math.cos(a) * 3.6), look: v(mid.x, 0.9, mid.z), fov: 40 }; }
       case 'close': return { pos: this.focus.clone().add(v(0.45, 0.18, 1.35)), look: this.focus.clone(), fov: 32 };
-      case 'intro': { const a = 0.9 - t * 0.18; return { pos: v(Math.sin(a) * 5.2, 1.8 + Math.sin(t * 0.5) * 0.2, Math.cos(a) * 5.2), look: v(0, 1.1, 0), fov: 40 }; }
-      case 'outro': return { pos: v(0.3, 1.9, 5.6), look: v(0, 1.0, 0), fov: 40 };
-      default: return { pos: v(0.6, 2.2, 6.5), look: v(0, 1.0, 0), fov: 42 };
+      case 'intro': { const a = 0.9 - t * 0.18; const o = this.o; return { pos: v(o.x + Math.sin(a) * 5.2, 1.8 + Math.sin(t * 0.5) * 0.2, o.z + Math.cos(a) * 5.2), look: v(o.x, 1.1, o.z), fov: 40 }; }
+      case 'outro': return { pos: v(this.o.x + 0.3, 1.9, this.o.z + 5.6), look: v(this.o.x, 1.0, this.o.z), fov: 40 };
+      default: return { pos: v(this.o.x + 0.6, 2.2, this.o.z + 6.5), look: v(this.o.x, 1.0, this.o.z), fov: 42 };
     }
   }
 
@@ -456,15 +491,15 @@ export class Dojo {
     const adt = dt * scale;
     this.player.update(adt, this.clock);
     this.partner.update(adt, this.clock);
-    this.sensei.update(dt, this.clock);
+    this.sensei?.update(dt, this.clock);
 
     // Pénombre et contre-jour pendant le cours
     const on = this.lessonOn;
     const k = damp(3, dt);
-    this.hemi.intensity += ((on ? 0.35 : 0.85) - this.hemi.intensity) * k;
-    this.key.intensity += ((on ? 0.9 : 1.5) - this.key.intensity) * k;
+    if (this.hemi) this.hemi.intensity += ((on ? 0.35 : 0.85) - this.hemi.intensity) * k;
+    if (this.key) this.key.intensity += ((on ? 0.9 : 1.5) - this.key.intensity) * k;
     this.rim.intensity += ((on ? 1.6 : 0) - this.rim.intensity) * k;
-    this.spot.intensity += ((on ? 60 : 0) - this.spot.intensity) * k;
+    this.spot.intensity += ((on ? (this.room ? 60 : 45) : 0) - this.spot.intensity) * k;
     this.lanterns.forEach((l, i) => { l.intensity = (on ? 2.2 : 4) + Math.sin(this.clock * 2 + i) * 0.3; });
 
     // Caméra : travelling amorti, caméra à l'épaule, secousses

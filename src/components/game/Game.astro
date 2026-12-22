@@ -32,12 +32,18 @@ const { saveKey } = Astro.props;
       </div>
     </div>
 
+    <div class="game-thief" data-thief hidden role="alert">
+      <p class="gt-title"><span aria-hidden="true">⚠</span> <strong data-f="thiefName"></strong> <em data-f="thiefLevel"></em></p>
+      <p class="gt-text" data-f="thiefText"></p>
+      <span class="gt-time"><span data-f="thiefTime"></span></span>
+      <div class="gt-actions" data-thief-actions></div>
+    </div>
     <div class="game-toasts" data-toasts aria-live="polite"></div>
     <div class="tp-flash" data-tp aria-hidden="true"></div>
 
     <div class="dojo" data-dojo hidden>
       <header class="dojo-bar">
-        <strong>Dojo du Cochon Fumé</strong>
+        <strong data-dojo-title>Dojo du Cochon Fumé</strong>
         <span class="dojo-money" data-dojo-money></span>
         <button type="button" class="dojo-mute" data-dojo-mute aria-label="Couper le son" aria-pressed="false">🔊</button>
         <button type="button" class="btn btn-ghost btn-sm" data-dojo-exit>Retour au fumoir</button>
@@ -86,6 +92,19 @@ const { saveKey } = Astro.props;
         <div class="game-actions">
           <button type="button" class="btn btn-primary" data-act="open" data-arg="settings">Revenir en arrière</button>
           <button type="button" class="btn btn-ghost" data-act="new-game">Nouvelle partie</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="game-overlay" data-phase2 hidden>
+      <div class="game-card phase2-card">
+        <p class="eyebrow">Fin de la première partie</p>
+        <h2>Merci d’avoir joué !</h2>
+        <p>Tu as tout débloqué : le feu, la cuisson, le stand, et même une équipe qui tourne sans toi. Le Barbecue d’Éric te dit merci, sincèrement.</p>
+        <p><strong>Te voilà roi du barbecue. Mais une couronne, ça se défend.</strong> La rumeur dit que des voleurs rôdent autour des fumoirs les plus réputés de Bretagne. Direction le dojo.</p>
+        <p class="phase2-note">⚠ Petite précision : cette deuxième phase est une <strong>parodie</strong>. Jiu-jitsu, boxe thaï et MMA y sont traités pour rire, sans aucune prétention technique. Le Barbecue d’Éric fait de la viande fumée, pas de la bagarre.</p>
+        <div class="game-actions">
+          <button type="button" class="btn btn-primary" data-act="phase2">Entrer dans la phase 2</button>
         </div>
       </div>
     </div>

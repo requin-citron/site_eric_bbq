@@ -15,7 +15,8 @@ export type Pick =
   | { action: 'lid' }
   | { action: 'meat'; slot: number }
   | { action: 'customer'; id: number }
-  | { action: 'none' };
+  | { action: 'none' }
+  | { action: 'thief' };
 
 const R = 0.75;       // rayon du fût
 const L = 2.6;        // longueur du fût
@@ -81,7 +82,11 @@ export class SmokerScene {
   private renderPass: RenderPass;
   /** Le dojo (créé à la première visite). */
   dojo: Dojo | null = null;
-  mode: 'square' | 'dojo' = 'square';
+  mode: 'square' | 'dojo' | 'brawl' = 'square';
+  /** Arène de combat installée sur la place, devant le fumoir (créée au premier voleur affronté). */
+  brawl: Dojo | null = null;
+  private thiefFig: THREE.Group | null = null;
+  private thiefLeaving = false;
   private embers: Puff[] = [];
   private staff: { id: 'apprenti' | 'second' | 'serveur'; g: THREE.Group; baseRot: number }[] = [];
   private emberTimer = 0;
@@ -156,13 +161,13 @@ export class SmokerScene {
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', (e) => { this.down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
     el.addEventListener('pointerup', (e) => {
-      if (this.mode === 'dojo') return;
+      if (this.mode !== 'square') return;
       if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 6 || performance.now() - this.down.t > 500) return;
       const hit = this.pick(e);
       if (hit?.userData.pick) this.onPick(hit.userData.pick);
     });
     el.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse' || this.mode === 'dojo') return;
+      if (e.pointerType !== 'mouse' || this.mode !== 'square') return;
       const hit = this.pick(e);
       this.hovered = hit?.userData.pick ? hit : null;
       el.style.cursor = this.hovered ? 'pointer' : 'grab';
@@ -185,6 +190,7 @@ export class SmokerScene {
     this.camera.fov = w / h < 1 ? 58 : 42;
     this.camera.updateProjectionMatrix();
     this.dojo?.resize(w / h);
+    this.brawl?.resize(w / h);
   }
 
   private pick(e: PointerEvent) {
@@ -605,17 +611,69 @@ export class SmokerScene {
   }
 
   /** Téléporte la caméra au dojo, ou ramène sur la place. */
-  setMode(mode: 'square' | 'dojo') {
+  setMode(mode: 'square' | 'dojo' | 'brawl') {
+    const { clientWidth: w, clientHeight: h } = this.container;
     if (mode === 'dojo' && !this.dojo) {
       this.dojo = new Dojo();
-      const { clientWidth: w, clientHeight: h } = this.container;
       if (w && h) this.dojo.resize(w / h);
+    }
+    if (mode === 'brawl' && !this.brawl) {
+      // Le combat se joue sur la place, entre le fumoir et le public
+      this.brawl = new Dojo({ scene: this.scene, origin: new THREE.Vector3(0.6, 0, 3.4), room: false });
+      this.brawl.setOpponent('thief');
+      if (w && h) this.brawl.resize(w / h);
     }
     this.mode = mode;
     this.controls.enabled = mode === 'square';
+    if (this.brawl) this.brawl.root.visible = mode === 'brawl';
+    if (this.thiefFig) this.thiefFig.visible = mode !== 'brawl';
     this.renderPass.scene = mode === 'dojo' ? this.dojo!.scene : this.scene;
-    this.renderPass.camera = mode === 'dojo' ? this.dojo!.camera : this.camera;
+    this.renderPass.camera = mode === 'dojo' ? this.dojo!.camera : mode === 'brawl' ? this.brawl!.camera : this.camera;
     this.onHover(null, 0, 0);
+  }
+
+  /** Le voleur sur la place : capuche sombre, bulle rouge, il file vers sa cible. */
+  private updateThief(s: State, dt: number, t: number) {
+    const th = s.thief;
+    if (th && !this.thiefFig) {
+      const g = makeFigure(777);
+      g.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshStandardMaterial).color.setHex(o.position.y > 1.6 ? 0x1c1d22 : o.position.y > 0.9 ? 0x23252b : 0x2e3a52); });
+      const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(256, 96, (c) => {
+        c.fillStyle = '#d93a24'; c.beginPath(); c.roundRect(4, 4, 248, 70, 10); c.fill();
+        c.beginPath(); c.moveTo(112, 72); c.lineTo(128, 92); c.lineTo(144, 72); c.fill();
+        c.fillStyle = '#fff'; c.font = '800 44px "Barlow Condensed", Arial Narrow, sans-serif'; c.textAlign = 'center';
+        c.fillText('VOLEUR !', 128, 56);
+      }), transparent: true, depthWrite: false }));
+      bubble.scale.set(0.8, 0.3, 1);
+      bubble.position.y = 2.15;
+      g.add(bubble);
+      g.position.set(-5.5, 0, 5.5);
+      tag(g, { action: 'thief' }, 'Voleur : cliquer pour l’affronter');
+      this.scene.add(g);
+      this.thiefFig = g;
+      this.thiefLeaving = false;
+    }
+    const g = this.thiefFig;
+    if (!g) return;
+    if (!th && !this.thiefLeaving) {
+      // Arrêté (il a disparu pendant le combat) ou en fuite : il part en courant
+      this.thiefLeaving = true;
+      g.traverse((o) => { delete o.userData.pick; if (o instanceof THREE.Sprite) o.visible = false; });
+    }
+    const target = this.thiefLeaving ? new THREE.Vector3(-12, 0, 9) : th!.target === 'grill' ? new THREE.Vector3(-0.4, 0, 1.25) : new THREE.Vector3(2.45, 0, 1.6);
+    const d = target.clone().sub(g.position);
+    const dist = d.length();
+    const speed = this.thiefLeaving ? 4.5 : 2.4;
+    if (dist > 0.05) {
+      g.position.addScaledVector(d.normalize(), Math.min(dist, speed * dt));
+      g.rotation.y = Math.atan2(d.x, d.z);
+      g.position.y = Math.abs(Math.sin(t * (this.thiefLeaving ? 14 : 9))) * 0.05;
+    } else if (this.thiefLeaving) {
+      this.scene.remove(g); this.thiefFig = null; this.thiefLeaving = false;
+    } else {
+      g.position.y = 0;
+      g.rotation.y += Math.sin(t * 3) * 0.02; // il guette
+    }
   }
 
   /** Vide les viandes et les clients affichés (nouvelle partie ou retour en arrière). */
@@ -635,6 +693,8 @@ export class SmokerScene {
       this.composer.render();
       return;
     }
+    if (this.mode === 'brawl' && this.brawl) this.brawl.update(dt);
+    this.updateThief(s, dt, t);
     // La fête : le manège tourne et la foule est là tant que le stand est ouvert.
     this.totem.visible = s.upg.totem;
     this.staff.forEach((m, i) => {
@@ -778,7 +838,7 @@ export class SmokerScene {
       }
     }
 
-    this.controls.update();
+    if (this.mode === 'square') this.controls.update();
     this.composer.render();
   }
 

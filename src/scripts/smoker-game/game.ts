@@ -118,6 +118,11 @@ export interface State {
   staffCooldown: number; // les employés travaillent à leur rythme
   over: boolean;
   playSeconds: number; // temps réel joué
+  phase2Seen: boolean;  // message d'entrée en phase 2 (parodie) déjà affiché
+  thief: Thief | null;  // voleur en approche (phase 2)
+  nextThief: number;    // heure (horloge de jeu) à partir de laquelle un voleur peut arriver
+  thievesBeaten: number;
+  thievesLost: number;
   messages: Message[];
   nextId: number;
 }
@@ -130,7 +135,7 @@ export function createState(): State {
     upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
     fridge: { saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 },
     martial: { bjj: { unlocked: false, level: 0 }, muay: { unlocked: false, level: 0 }, mma: { unlocked: false, level: 0 } },
-    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0,
+    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0,
     messages: [], nextId: 1,
   };
 }
@@ -311,7 +316,10 @@ export function buyCombat(s: State, id: CombatId): boolean {
   return true;
 }
 
-export const hasDojo = (s: State) => COMBAT.some((c) => s.martial[c.id].unlocked);
+/** Le dojo n'existe qu'en phase 2 (premier arbre complet) et après une inscription. */
+/** Phase 2 : le premier arbre est complet ET le joueur a validé l'écran de transition. */
+export const inPhase2 = (s: State) => treeMaxed(s) && s.phase2Seen;
+export const hasDojo = (s: State) => treeMaxed(s) && COMBAT.some((c) => s.martial[c.id].unlocked);
 export const lessonCost = (s: State, id: CombatId) => 150 + 100 * s.martial[id].level;
 export const levelName = (s: State, id: CombatId) => COMBAT.find((c) => c.id === id)!.levels[s.martial[id].level];
 
@@ -336,6 +344,103 @@ export function finishLesson(s: State, id: CombatId, ratio: number): { passed: b
 
 /** Puissance de combat (pour la future mécanique des voleurs). Le MMA compte davantage. */
 export const fightPower = (s: State) => s.martial.bjj.level + s.martial.muay.level + 1.5 * s.martial.mma.level;
+
+/* ---------- Les voleurs (phase 2) ---------- */
+
+export type ThiefTarget = 'cash' | 'stock' | 'grill';
+export interface Thief { id: number; name: string; level: number; target: ThiefTarget; time: number; max: number }
+
+const THIEF_NAMES = [
+  'Kévin la Fouine', 'Le Chapardeur de Plérin', 'Dédé Doigts-de-Fée', 'La Mouette', 'Jojo la Saucisse',
+  'Le Fantôme du Marché', 'Gégé Pince-Monseigneur', 'Le Ninja de Lannion', 'Bébert la Ruse', 'Le Rôdeur de Paimpol',
+];
+export const TARGET_LABEL: Record<ThiefTarget, string> = { cash: 'la caisse', stock: 'la viande au chaud', grill: 'une pièce sur la grille' };
+/** Temps pour réagir (heures de jeu) : 1,5 h ≈ 18 s en ×1. */
+export const THIEF_TIME = 1.5;
+
+/** Délai avant le prochain voleur : 8 à 16 heures de jeu. */
+const scheduleThief = (s: State) => { s.nextThief = s.clock + 8 + Math.random() * 8; };
+
+export function spawnThief(s: State): Thief {
+  const level = Math.max(1, Math.min(5, 1 + Math.floor(Math.random() * 2) + Math.floor(s.thievesBeaten / 3)));
+  const targets: ThiefTarget[] = ['cash'];
+  if (s.stock.length) targets.push('stock', 'stock');
+  if (s.slots.some(Boolean)) targets.push('grill');
+  const t: Thief = { id: s.nextId++, name: THIEF_NAMES[Math.floor(Math.random() * THIEF_NAMES.length)], level, target: targets[Math.floor(Math.random() * targets.length)], time: THIEF_TIME, max: THIEF_TIME };
+  s.thief = t;
+  say(s, `Un voleur approche : ${t.name} (niv. ${t.level}) vise ${TARGET_LABEL[t.target]} !`, 'bad');
+  return t;
+}
+
+/** Ce que le voleur emporte s'il n'est pas arrêté. */
+export function lootOf(s: State, t: Thief): { cash: number; stock: number; grill: number; label: string } {
+  if (t.target === 'stock' && s.stock.length) {
+    const n = Math.min(s.stock.length, 1 + Math.floor(t.level / 2));
+    return { cash: 0, stock: n, grill: 0, label: `${n} pièce${n > 1 ? 's' : ''} au chaud` };
+  }
+  if (t.target === 'grill' && s.slots.some(Boolean)) return { cash: 0, stock: 0, grill: 1, label: 'une pièce sur la grille' };
+  // Entre 8 et 28 % de la caisse, plafonné selon le niveau (270 € au niv. 1, 750 € au niv. 5)
+  const cash = Math.min(Math.floor(s.money), 150 + 120 * t.level, Math.round(Math.max(30, s.money * (0.08 + 0.04 * t.level))));
+  return { cash, stock: 0, grill: 0, label: `${cash} € dans la caisse` };
+}
+
+function theft(s: State) {
+  const t = s.thief!;
+  const l = lootOf(s, t);
+  s.money -= l.cash;
+  s.stock.sort((a, b) => b.quality - a.quality).splice(0, l.stock); // il prend les meilleures
+  if (l.grill) { const i = s.slots.findIndex(Boolean); if (i >= 0) s.slots[i] = null; }
+  s.rep = clamp(s.rep - 0.1, 0, 5);
+  s.thievesLost += 1;
+  say(s, `${t.name} s’enfuit avec ${l.label}.`, 'bad');
+  s.thief = null;
+  scheduleThief(s);
+}
+
+/** Laisser filer le voleur (il emporte son butin). */
+export function letThiefGo(s: State) { if (s.thief) theft(s); }
+
+/** Disciplines possibles pour affronter un voleur : celles où l'on est inscrit, sinon la bagarre à mains nues. */
+export function fightOptions(s: State): { id: CombatId; label: string; level: number }[] {
+  const opts = COMBAT.filter((c) => s.martial[c.id].unlocked).map((c) => ({ id: c.id, label: c.name, level: s.martial[c.id].level }));
+  return opts.length ? opts : [{ id: 'muay', label: 'À mains nues', level: 0 }];
+}
+
+/**
+ * Réglage du combat. Plus on est gradé dans la discipline choisie, plus la partition est facile
+ * et plus le seuil de victoire est bas. Le MMA, plus complet, compte un niveau de plus.
+ */
+export function fightSetup(s: State, id: CombatId) {
+  const t = s.thief!;
+  const mine = s.martial[id].unlocked ? s.martial[id].level + (id === 'mma' ? 1 : 0) : -1;
+  const gap = t.level - mine; // positif : le voleur est plus fort que toi
+  return {
+    chartLevel: clamp(Math.round(1 + gap * 0.75), 0, 4),
+    required: clamp(0.62 + 0.07 * gap, 0.45, 0.92),
+    notes: 6 + 2 * t.level,
+  };
+}
+
+/** Fin du combat : victoire si la précision atteint le seuil. */
+export function resolveFight(s: State, id: CombatId, accuracy: number): { won: boolean; bounty: number; label: string } {
+  const t = s.thief;
+  if (!t) return { won: false, bounty: 0, label: '' };
+  const { required } = fightSetup(s, id);
+  const won = accuracy >= required;
+  if (won) {
+    const bounty = 60 + 40 * t.level;
+    s.money += bounty;
+    s.rep = clamp(s.rep + 0.25, 0, 5);
+    s.thievesBeaten += 1;
+    say(s, `${t.name} est KO ! Récompense de la mairie : +${bounty} €.`, 'good');
+    s.thief = null;
+    scheduleThief(s);
+    return { won, bounty, label: '' };
+  }
+  const label = lootOf(s, t).label;
+  theft(s);
+  return { won, bounty: 0, label };
+}
 
 /* ---------- Simulation ---------- */
 
@@ -417,6 +522,13 @@ export function step(s: State, dh: number) {
   if (s.upg.commis && s.fuel < 18 && s.fuel > 0 && !s.lid && s.commisCooldown <= 0 && addLog(s, true)) {
     s.commisCooldown = 0.3;
     say(s, 'Le commis remet une bûche.', 'info');
+  }
+
+  // Les voleurs (phase 2)
+  if (inPhase2(s)) {
+    if (!s.thief && s.nextThief === 0) scheduleThief(s);
+    if (!s.thief && s.clock >= s.nextThief) spawnThief(s);
+    if (s.thief) { s.thief.time -= dh; if (s.thief.time <= 0) theft(s); }
   }
 
   // L'équipe (branche Automatisation)

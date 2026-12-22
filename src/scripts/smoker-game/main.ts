@@ -7,7 +7,7 @@ import {
 } from './game';
 import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
-import { COMBAT, buyCombat, combatState, hasDojo, treeMaxed, type CombatId } from './game';
+import { COMBAT, TARGET_LABEL, buyCombat, combatState, fightOptions, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
 export type GameApi = ReturnType<typeof start>;
@@ -66,6 +66,7 @@ function start(root: HTMLElement) {
     else if (p.action === 'lid') toggleLid(s);
     else if (p.action === 'meat') pullMeat(s, p.slot);
     else if (p.action === 'customer') serve(s, p.id);
+    else if (p.action === 'thief' && s.thief) dojo.fight(bestFight());
     refresh(true);
   }
 
@@ -88,11 +89,19 @@ function start(root: HTMLElement) {
       case 'buy-meat': buyMeat(s, arg as ProductId); break;
       case 'upgrade': buyUpgrade(s, arg as UpgradeId); break;
       case 'combat': buyCombat(s, arg as CombatId); break;
-      case 'open-dojo': if (hasDojo(s)) dojo.open(); break;
+      case 'open-dojo': if (inPhase2(s)) dojo.open(); break;
+      case 'fight': if (s.thief) dojo.fight(arg as CombatId); break;
+      case 'let-go': letThiefGo(s); break;
       case 'open': openDialog(arg); break;
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
       case 'start': $('[data-intro]').hidden = true; setSpeed(1); break;
+      case 'phase2':
+        s.phase2Seen = true;
+        $('[data-phase2]').hidden = true;
+        save(s, history, saveKey);
+        setSpeed(lastSpeed || 1);
+        break;
       case 'new-game':
         if (!s.over && history.length > 1 && !confirm('Effacer la partie en cours et recommencer à zéro ?')) break;
         newGame();
@@ -113,13 +122,13 @@ function start(root: HTMLElement) {
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!$('[data-intro]').hidden || !$('[data-over]').hidden) return;
+    if (!$('[data-intro]').hidden || !$('[data-over]').hidden || !$('[data-phase2]').hidden) return;
     const k = e.key.toLowerCase();
     if (root.querySelector('dialog[open]') || dojo.isOpen()) return;
     if (k === 'a') { openDialog('shop'); return; }
     if (k === 'u') { openDialog('tree'); return; }
     if (k === 's') { openDialog('settings'); return; }
-    if (k === 'd' && hasDojo(s)) { dojo.open(); return; }
+    if (k === 'd' && inPhase2(s)) { dojo.open(); return; }
     if (k === 'b') addLog(s);
     else if (k === 'c') toggleLid(s);
     else if (k === ' ') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
@@ -151,6 +160,7 @@ function start(root: HTMLElement) {
     snapSlot = Math.floor(s.clock / SNAP_EVERY);
     $('[data-intro]').hidden = true;
     $('[data-over]').hidden = true;
+    $('[data-phase2]').hidden = true;
   }
   function resume() {
     speedBeforeDialog = lastSpeed;
@@ -186,7 +196,11 @@ function start(root: HTMLElement) {
       </ol>`;
   }
   root.querySelectorAll<HTMLDialogElement>('dialog').forEach((d) => {
-    d.addEventListener('close', () => { if (!root.querySelector('dialog[open]')) setSpeed(speedBeforeDialog); });
+    d.addEventListener('close', () => {
+      // Ne pas relancer le temps si un écran (phase 2, faillite) s'est ouvert entre-temps
+      const overlay = !$('[data-phase2]').hidden || !$('[data-over]').hidden;
+      if (!root.querySelector('dialog[open]') && !overlay) setSpeed(speedBeforeDialog);
+    });
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); // clic sur le fond
   });
 
@@ -315,7 +329,29 @@ function start(root: HTMLElement) {
 
     renderMenus();
     set(field('coach'), coach());
-    field('dojoBtn').hidden = !hasDojo(s);
+    // Le dojo n'existe qu'en phase 2 (arbre complet + écran de transition validé)
+    field('dojoBtn').hidden = !inPhase2(s);
+    // Voleur en approche : carte d'alerte au-dessus de la scène
+    const th = s.thief;
+    const alertBox = $('[data-thief]');
+    alertBox.hidden = !th || dojo.isOpen();
+    if (th) {
+      set(field('thiefName'), th.name);
+      set(field('thiefLevel'), `niveau ${th.level}`);
+      set(field('thiefText'), `Il vise ${TARGET_LABEL[th.target]} et partirait avec ${lootOf(s, th).label}.`);
+      const left = th.time / th.max;
+      field('thiefTime').style.width = `${left * 100}%`;
+      field('thiefTime').classList.toggle('is-low', left < 0.35);
+      const opts = fightOptions(s);
+      rebuild('thief', `${th.id}|${opts.map((o) => o.id + o.level).join(',')}`, $('[data-thief-actions]'), () =>
+        opts.map((o) => `<button type="button" class="btn btn-primary btn-sm" data-act="fight" data-arg="${o.id}">Affronter · ${o.label}${o.label === 'À mains nues' ? '' : ` (niv. ${o.level})`}</button>`).join('') +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="let-go">Laisser filer</button>');
+    }
+    // Entrée en phase 2 : un écran, une seule fois par partie
+    if (treeMaxed(s) && !s.phase2Seen && $('[data-phase2]').hidden && $('[data-intro]').hidden && !root.querySelector('dialog[open]') && !dojo.isOpen()) {
+      $('[data-phase2]').hidden = false;
+      setSpeed(0);
+    }
     set(field('treeCount'), `${Object.values(s.upg).filter(Boolean).length}/${UPGRADES.length}`);
   }
 
@@ -345,7 +381,9 @@ function start(root: HTMLElement) {
     const tree = $('[data-tree]');
     const ctree = $('[data-tree-combat]');
     const maxed = treeMaxed(s);
-    set(field('combatTab'), maxed ? 'Voie du combattant' : 'Voie du combattant 🔒');
+    // La voie du combattant (phase 2) reste invisible tant que le premier arbre n'est pas complet
+    field('combatTab').closest<HTMLElement>('.tree-tabs')!.hidden = !inPhase2(s);
+    if (!inPhase2(s) && treeTab === 'combat') treeTab = 'base';
     tree.hidden = treeTab !== 'base';
     ctree.hidden = treeTab !== 'combat';
     root.querySelectorAll<HTMLElement>('[data-tree-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.treeTab === treeTab)));
@@ -394,8 +432,14 @@ function start(root: HTMLElement) {
     }
   }
 
+  /** La discipline la mieux maîtrisée (pour un clic direct sur le voleur). */
+  function bestFight(): CombatId {
+    return [...fightOptions(s)].sort((a, b) => b.level + (b.id === 'mma' ? 1 : 0) - a.level - (a.id === 'mma' ? 1 : 0))[0].id;
+  }
+
   /** Le conseil du moment, pour savoir quoi faire ensuite. */
   function coach(): string {
+    if (s.thief) return `Un voleur vise ${TARGET_LABEL[s.thief.target]} ! Affronte-le avant qu’il file (clic sur lui ou bouton « Affronter »).`;
     const ready = s.slots.find((m) => m && statusOf(m) === 'ready');
     const servable = s.customers.find((c) => canServe(s, c));
     const hasFridge = PRODUCT_IDS.some((id) => s.fridge[id] > 0);

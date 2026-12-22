@@ -25,7 +25,7 @@ function fakeApi(): Api & { calls: string[] } {
     openDialog(name: string) { calls.push(`dialog:${name}`); },
     hideOverlays() { calls.push('hide'); },
     saveNow() { calls.push('save'); },
-    dojo: { open() { calls.push('dojo:open'); }, close() { calls.push('dojo:close'); }, isOpen: () => false, setAutoplay(m: string | null) { calls.push(`auto:${m}`); }, playing: false },
+    dojo: { open() { calls.push('dojo:open'); }, close() { calls.push('dojo:close'); }, isOpen: () => false, setAutoplay(m: string | null) { calls.push(`auto:${m}`); }, playing: false, fight(id: string) { calls.push(`fight:${id}`); } },
   };
   return api as unknown as Api & { calls: string[] };
 }

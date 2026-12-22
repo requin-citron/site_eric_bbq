@@ -82,6 +82,7 @@ export const SCENARIOS: Record<string, () => State> = {
     const s = G.createState();
     unlockAll(s, true);
     for (const c of G.COMBAT) s.martial[c.id].unlocked = true;
+    s.phase2Seen = true;
     s.clock = 24 * 8 + 15; s.money = 20000; s.totalEarned = 15000; s.rep = 5; s.fuel = 60; s.temp = 120; s.logs = 40;
     return s;
   },
@@ -174,16 +175,35 @@ export const SECTIONS: Section[] = [
     id: 'combat', title: 'Combat et dojo',
     tools: [
       edit('Compléter l’arbre du fumoir', (s) => unlockAll(s, true), 'Condition pour voir la voie du combattant'),
+      edit('Revoir le message de phase 2', (s) => { unlockAll(s, true); s.phase2Seen = false; }, 'S’affiche dès que le premier arbre est complet'),
       edit('Inscrire à tout', (s) => { for (const c of G.COMBAT) s.martial[c.id].unlocked = true; }),
       edit('Tout désinscrire', (s) => { for (const c of G.COMBAT) s.martial[c.id] = { unlocked: false, level: 0 }; }),
       edit('Niveau max partout', (s) => { for (const c of G.COMBAT) s.martial[c.id] = { unlocked: true, level: G.MAX_LEVEL }; }),
       ...G.COMBAT.map((c): Tool => ({ kind: 'toggle', label: `Inscrit : ${c.name}`, get: (s) => s.martial[c.id].unlocked, set: (s, v) => { s.martial[c.id].unlocked = v; } })),
       ...G.COMBAT.map((c): Tool => ({ kind: 'number', label: `Niveau ${c.name} (0–5)`, min: 0, max: G.MAX_LEVEL, step: 1, get: (s) => s.martial[c.id].level, set: (s, v) => { s.martial[c.id].level = Math.max(0, Math.min(G.MAX_LEVEL, Math.round(v))); } })),
-      act('Aller au dojo', (api) => { api.mutate((s) => { if (!G.hasDojo(s)) s.martial.bjj.unlocked = true; }); api.dojo.open(); }),
+      act('Aller au dojo', (api) => { api.mutate((s) => { if (!G.hasDojo(s)) { unlockAll(s, true); s.phase2Seen = true; s.martial.bjj.unlocked = true; } }); api.dojo.open(); }),
       act('Quitter le dojo', (api) => api.dojo.close()),
       act('Cours : pilote auto parfait', (api) => { api.dojo.setAutoplay('perfect'); return 'Pilote auto : tout parfait'; }, 'Joue le cours tout seul, sans faute'),
       act('Cours : pilote auto raté', (api) => { api.dojo.setAutoplay('miss'); return 'Pilote auto : tout raté'; }),
       act('Cours : rendre la main', (api) => { api.dojo.setAutoplay(null); return 'Pilote auto coupé'; }),
+    ],
+  },
+  {
+    id: 'voleurs', title: 'Voleurs (phase 2)',
+    tools: [
+      edit('Passer en phase 2', (s) => { unlockAll(s, true); s.phase2Seen = true; }),
+      ...[1, 3, 5].map((lvl) => edit(`Faire venir un voleur niv. ${lvl}`, (s) => {
+        unlockAll(s, true); s.phase2Seen = true;
+        G.spawnThief(s); s.thief!.level = lvl;
+      })),
+      edit('Le voleur a 2 s pour agir', (s) => { if (s.thief) s.thief.time = 0.15; }),
+      edit('Chasser le voleur (sans combat)', (s) => { s.thief = null; }),
+      act('Affronter (meilleure discipline)', (api) => {
+        const s = api.state;
+        if (!s.thief) return 'Aucun voleur';
+        api.dojo.fight([...G.fightOptions(s)].sort((a, b) => b.level - a.level)[0].id);
+      }),
+      { kind: 'number', label: 'Voleurs battus', min: 0, step: 1, get: (s) => s.thievesBeaten, set: (s, v) => { s.thievesBeaten = Math.max(0, Math.round(v)); } },
     ],
   },
   {

@@ -72,7 +72,7 @@ export interface Note {
   end: number;    // fin (= time, sauf note à maintenir)
   beat: number;
   key: Key;
-  x: number;      // position à l'écran, 0–1
+  x: number;      // position dans l'aire de jeu, 0–1 (voir PLAYFIELD)
   y: number;
   move: Move;
   kind: 'tap' | 'hold' | 'finisher';
@@ -84,7 +84,7 @@ export interface Chart {
   bpm: number;
   beat: number;      // durée d'un temps (s)
   approach: number;  // temps d'apparition avant la frappe (s)
-  radius: number;    // rayon des cercles, en part du petit côté de l'écran
+  radius: number;    // rayon des cercles, en part de la hauteur de l'aire de jeu
   windows: { perfect: number; good: number; ok: number }; // tolérances (± s)
   leadIn: number;    // décompte avant la première note (s)
   notes: Note[];
@@ -92,7 +92,17 @@ export interface Chart {
 }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-export const BOUNDS = { x0: 0.14, x1: 0.86, y0: 0.24, y1: 0.72 };
+/**
+ * Aire de jeu façon osu : un rectangle 4:3 (retourné en 3:4 sur un écran en portrait).
+ * Les distances sont mesurées en hauteurs d'aire de jeu, donc valables sur tous les écrans.
+ */
+export const PLAYFIELD = { aspect: 4 / 3, x0: 0.07, x1: 0.93, y0: 0.1, y1: 0.9 };
+/** @deprecated nom historique */
+export const BOUNDS = PLAYFIELD;
+/** Distance entre deux points de l'aire de jeu, en hauteurs d'aire. */
+export const pfDist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * PLAYFIELD.aspect, a.y - b.y);
+/** Écart minimal entre deux cercles visibles en même temps (en rayons) : jamais de chevauchement. */
+export const MIN_GAP_RADII = 2.35;
 
 /** Paramètres de difficulté selon le niveau (0 = premier cours, 4 = dernier). */
 export function difficulty(level: number) {
@@ -100,7 +110,7 @@ export function difficulty(level: number) {
   return {
     bpm: 92 + 10 * L,
     approach: Math.max(0.55, 1.25 - 0.15 * L),
-    radius: Math.max(0.075, 0.11 - 0.008 * L),
+    radius: Math.max(0.062, 0.088 - 0.0065 * L),
     windows: { perfect: 0.055 - 0.004 * L, good: 0.105 - 0.007 * L, ok: 0.155 - 0.01 * L },
     count: 12 + 4 * L,
   };
@@ -111,9 +121,10 @@ export function difficulty(level: number) {
  * enchaînements (streams), notes à maintenir, cercles plus petits, apparition plus tardive.
  * Et dans un même cours, la densité augmente vers la fin.
  */
-export function makeChart(id: CombatId, level: number, rnd: () => number = Math.random): Chart {
+/** `count` : nombre de notes imposé (combats contre les voleurs, plus courts qu'un cours). */
+export function makeChart(id: CombatId, level: number, rnd: () => number = Math.random, count?: number): Chart {
   const L = clamp(level, 0, 4);
-  const d = difficulty(L);
+  const d = { ...difficulty(L), ...(count ? { count: Math.max(3, count) } : {}) };
   const beat = 60 / d.bpm;
   const moves = MOVES[id];
   const of = (w: Weight, longOk = true) => moves.filter((m) => m.weight === w && (longOk || !m.long));
@@ -125,12 +136,36 @@ export function makeChart(id: CombatId, level: number, rnd: () => number = Math.
   let angle = rnd() * Math.PI * 2;
   let combo = 0, comboLen = 4 + Math.floor(rnd() * 4);
 
+  const R = d.radius;
+  const PF = PLAYFIELD;
+  const inside = (cx: number, cy: number) => cx >= PF.x0 && cx <= PF.x1 && cy >= PF.y0 && cy <= PF.y1;
+  /**
+   * Place la prochaine note à `spacing` (en rayons) de la précédente, en évitant tout chevauchement
+   * avec les notes encore à l'écran au moment où elle apparaît.
+   */
   const place = (spacing: number) => {
-    angle += (rnd() - 0.5) * 1.8;
-    x += Math.cos(angle) * spacing;
-    y += Math.sin(angle) * spacing * 0.8;
-    if (x < BOUNDS.x0 || x > BOUNDS.x1) { angle = Math.PI - angle; x = clamp(x, BOUNDS.x0, BOUNDS.x1); }
-    if (y < BOUNDS.y0 || y > BOUNDS.y1) { angle = -angle; y = clamp(y, BOUNDS.y0, BOUNDS.y1); }
+    const time = b * beat;
+    const onScreen = notes.filter((n) => n.end + 0.7 > time - d.approach); // +0,7 s : éclat de validation
+    const minDist = MIN_GAP_RADII * R;
+    let best = { x: 0.5, y: 0.5, a: angle, score: -1 };
+    for (let k = 0; k < 40; k++) {
+      const a = angle + (rnd() - 0.5) * (k < 10 ? 1.8 : k < 25 ? 3.4 : Math.PI * 2);
+      const dist = spacing * R * (k < 25 ? 1 : 1 + (k - 25) * 0.08);
+      const cx = x + (Math.cos(a) * dist) / PF.aspect, cy = y + Math.sin(a) * dist;
+      if (!inside(cx, cy)) continue;
+      const md = onScreen.length ? Math.min(...onScreen.map((n) => pfDist(n, { x: cx, y: cy }))) : 9;
+      if (md >= minDist) { best = { x: cx, y: cy, a, score: md }; break; }
+      if (md > best.score) best = { x: cx, y: cy, a, score: md };
+    }
+    // Rien de satisfaisant (très rare) : on balaie l'aire de jeu à la recherche de la place la plus libre
+    if (best.score < minDist) {
+      for (let gx = 0; gx <= 8; gx++) for (let gy = 0; gy <= 6; gy++) {
+        const cx = PF.x0 + ((PF.x1 - PF.x0) * gx) / 8, cy = PF.y0 + ((PF.y1 - PF.y0) * gy) / 6;
+        const md = onScreen.length ? Math.min(...onScreen.map((n) => pfDist(n, { x: cx, y: cy }))) : 9;
+        if (md > best.score) best = { x: cx, y: cy, a: angle, score: md };
+      }
+    }
+    x = best.x; y = best.y; angle = best.a;
   };
   const push = (move: Move, kind: Note['kind'], key: Key, holdBeats = 0) => {
     if (combo >= comboLen) { combo = 0; comboLen = 4 + Math.floor(rnd() * 4); }
@@ -147,7 +182,7 @@ export function makeChart(id: CombatId, level: number, rnd: () => number = Math.
       const n = Math.min(left, 3 + Math.floor(rnd() * (L - 1)));
       const k1 = pickOf(['left', 'up'] as Key[]), k2: Key = k1 === 'left' ? 'right' : 'down';
       for (let k = 0; k < n; k++) {
-        place(0.07 + 0.01 * L);
+        place(2.6);
         push(pickOf(of('light')), 'tap', k % 2 ? k2 : k1);
         b += 0.5;
       }
@@ -157,7 +192,7 @@ export function makeChart(id: CombatId, level: number, rnd: () => number = Math.
     // Note à maintenir
     if (L >= 1 && r > 0.88 - 0.02 * L) {
       const hold = 1 + Math.floor(rnd() * (L >= 3 ? 3 : 2));
-      place(0.2);
+      place(3.4);
       push(pickOf(of('hold')), 'hold', pickOf(KEYS), hold);
       b += hold + 1.5;
       continue;
@@ -165,7 +200,7 @@ export function makeChart(id: CombatId, level: number, rnd: () => number = Math.
     // Note simple : l'écart dépend du niveau et de l'avancée du cours
     const gaps = L === 0 ? [2, 2, 2, p > 0.5 ? 1 : 2] : L === 1 ? [2, 1, 1, 2] : L === 2 ? [1, 1, 2, p > 0.5 ? 0.5 : 1] : [1, 1, 0.5, p > 0.4 ? 0.5 : 1, 2];
     const gap = pickOf(gaps);
-    place(0.13 + 0.06 * Math.min(gap, 2) + 0.012 * L);
+    place(2.9 + 1.3 * Math.min(gap, 2));
     const heavy = gap >= 1 && rnd() < 0.55;
     const pool = heavy ? of('heavy', gap >= 2) : of('light');
     push(pickOf(pool.length ? pool : of('light')), 'tap', pickOf(KEYS));
@@ -173,8 +208,7 @@ export function makeChart(id: CombatId, level: number, rnd: () => number = Math.
   }
   // Le finisher, sur un temps fort, après une respiration
   b = Math.ceil(b + 1);
-  place(0.15);
-  x = clamp(x, 0.3, 0.7); y = clamp(y, 0.35, 0.6);
+  place(3.2);
   push(of('finisher')[0], 'finisher', pickOf(KEYS));
 
   const last = notes.at(-1)!;

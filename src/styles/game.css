@@ -411,3 +411,38 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gd-choice input { accent-color: var(--accent); }
 .gd-choice small { color: var(--muted); font-size: .75rem; }
 .gd-note { margin: 8px 0 0; font-size: .8rem; color: var(--muted); }
+
+/* ---------- Passage en phase 2 ---------- */
+.tree-tabs[hidden] { display: none; }
+.phase2-card { max-width: 600px; }
+.phase2-note { padding: 10px 12px; border-left: 3px solid #e0b040; background: var(--bg); font-size: .85rem; color: var(--muted); }
+.phase2-note strong { color: var(--ink); }
+.phase2-card p { margin: 0 0 12px; }
+.phase2-card .game-actions { margin-top: 16px; }
+
+/* Un élément marqué « hidden » reste caché, même si sa classe (.btn…) impose un display */
+.game [hidden], .gd [hidden] { display: none !important; }
+
+/* Raccourcis clavier dans les boutons : gris, lisibles sur fond clair comme sur fond orange */
+.game .btn kbd { color: #5f5852; border-color: #9a928a; background: rgba(0, 0, 0, .06); opacity: 1; }
+.game .btn-primary kbd { color: #3d2a1c; border-color: rgba(61, 42, 28, .55); background: rgba(0, 0, 0, .08); }
+
+/* ---------- Alerte voleur ---------- */
+.game-thief {
+  position: absolute; z-index: 6; left: 50%; top: 84px; transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px)); padding: 12px 14px;
+  background: rgba(30, 10, 8, .92); border: 1px solid #d93a24; box-shadow: 0 0 0 3px rgba(217, 58, 36, .25), 0 10px 30px rgba(0,0,0,.5);
+  animation: thief-in .35s cubic-bezier(.2,1.4,.4,1);
+}
+@keyframes thief-in { from { transform: translate(-50%, -12px); opacity: 0; } }
+.game-thief p { margin: 0; }
+.gt-title { font-family: var(--font-display); text-transform: uppercase; font-size: 1.15rem; color: #fff; }
+.gt-title span { color: #ff5a3c; }
+.gt-title em { font-style: normal; font-family: var(--font-label); font-size: .72rem; letter-spacing: .08em; color: #ffb38a; margin-left: 6px; }
+.gt-text { font-size: .85rem; color: #f1d9cf; margin: 4px 0 8px !important; }
+.gt-time { display: block; height: 5px; background: rgba(255,255,255,.12); margin-bottom: 10px; }
+.gt-time span { display: block; height: 100%; background: #ffb38a; transition: width .3s linear; }
+.gt-time span.is-low { background: #ff3b1f; animation: blink .6s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .4; } }
+.gt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 860px) { .game-thief { top: 104px; } }

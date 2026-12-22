@@ -1,7 +1,7 @@
 // La voie du combattant : second arbre, cours du dojo, QTE.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as G from '../src/scripts/smoker-game/game';
-import { BOUNDS, KEYS, MOVES, SCORE, accuracy, difficulty, gradeLetter, judge, keyFromCode, makeChart } from '../src/scripts/smoker-game/dojo-lessons';
+import { BOUNDS, KEYS, MIN_GAP_RADII, MOVES, pfDist, SCORE, accuracy, difficulty, gradeLetter, judge, keyFromCode, makeChart } from '../src/scripts/smoker-game/dojo-lessons';
 import { MOVES_3D, REACTIONS } from '../src/scripts/smoker-game/dojo-clips';
 import { revive } from '../src/scripts/smoker-game/save';
 
@@ -48,6 +48,27 @@ describe('second arbre : la voie du combattant', () => {
 
   it('coûte cher (contenu après l’automatisation)', () => {
     for (const c of G.COMBAT) expect(c.cost).toBeGreaterThanOrEqual(2500);
+  });
+
+  it('phase 2 cachée : pas de dojo tant que le premier arbre n’est pas complet, même inscrit', () => {
+    const s = G.createState();
+    s.martial.bjj.unlocked = true; // ex. via une vieille sauvegarde ou un outil de test
+    expect(G.hasDojo(s)).toBe(false);
+    for (const u of G.UPGRADES) s.upg[u.id] = true;
+    expect(G.hasDojo(s)).toBe(true);
+  });
+
+  it('phase 2 = arbre complet ET écran de transition validé', () => {
+    const s = G.createState();
+    expect(G.inPhase2(s)).toBe(false);
+    for (const u of G.UPGRADES) s.upg[u.id] = true;
+    expect(G.inPhase2(s)).toBe(false); // arbre complet, mais message pas encore validé
+    s.phase2Seen = true;
+    expect(G.inPhase2(s)).toBe(true);
+  });
+
+  it('le message d’entrée en phase 2 n’a pas encore été vu en début de partie', () => {
+    expect(G.createState().phase2Seen).toBe(false);
   });
 
   it('le dojo apparaît dès la première inscription', () => {
@@ -142,6 +163,21 @@ describe('partition (jeu de rythme)', () => {
       }
       expect(c.notes[0].time).toBeGreaterThanOrEqual(c.leadIn); // après le décompte
     }
+  });
+
+  it('deux cercles visibles en même temps ne se chevauchent jamais', () => {
+    let pairs = 0;
+    for (const c of G.COMBAT) for (let level = 0; level <= 4; level++) for (let seed = 1; seed <= 40; seed++) {
+      const ch = makeChart(c.id, level, seeded(seed * 7 + level));
+      for (const b of ch.notes) for (const a of ch.notes) {
+        if (a.i >= b.i) continue;
+        // a est encore à l'écran (avec son éclat de validation) quand b apparaît
+        if (a.end + 0.7 <= b.time - ch.approach) continue;
+        pairs++;
+        expect(pfDist(a, b), `${c.id} niv.${level} graine ${seed} : notes ${a.i} et ${b.i}`).toBeGreaterThanOrEqual(MIN_GAP_RADII * ch.radius - 1e-9);
+      }
+    }
+    expect(pairs).toBeGreaterThan(1000); // le test porte bien sur des notes simultanées
   });
 
   it('se termine toujours par le finisher de la discipline', () => {

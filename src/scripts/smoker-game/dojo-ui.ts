@@ -144,18 +144,27 @@ export function setupDojo(host: DojoHost) {
     d.setDiscipline(id, s.martial[id].level);
     d.onSfx = (k) => audio.sfx(k);
     d.onFlash = () => { hud.flash.classList.remove('is-on'); void hud.flash.offsetWidth; hud.flash.classList.add('is-on'); };
-    d.beginLesson(chart);
-    menu.hidden = true; result.hidden = true; lesson.hidden = false;
-    box.classList.add('is-lesson');
+    menu.hidden = true; result.hidden = true;
+    audio.warm();
     const c = COMBAT.find((x) => x.id === id)!;
-    hud.title.innerHTML = `<span>Leçon ${s.martial[id].level + 1}</span><strong>${c.name}</strong><em>${levelName(s, id)} → ${c.levels[s.martial[id].level + 1]}</em>`;
-    hud.title.classList.remove('is-on'); void hud.title.offsetWidth; hud.title.classList.add('is-on');
-    hud.move.textContent = '';
-    resize();
-    audio.start(chart.bpm);
+    versus(
+      'lesson',
+      meSide(s, `Leçon ${s.martial[id].level + 1}`),
+      { tag: 'Partenaire', name: c.name, sub: `${levelName(s, id)} → ${c.levels[s.martial[id].level + 1]} · ${Math.round(PASS_RATIO * 100)} % pour valider` },
+      'HAJIME !',
+      () => {
+        d.beginLesson(chart);
+        lesson.hidden = false;
+        box.classList.add('is-lesson');
+        hud.move.textContent = '';
+        resize();
+        audio.start(chart.bpm);
+        host.refresh();
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(loop);
+      },
+    );
     host.refresh();
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(loop);
   }
 
   /** Jugement d'une note (touche, clic, ou fin de temps). */
@@ -444,8 +453,16 @@ export function setupDojo(host: DojoHost) {
       d.setDiscipline(id, s.martial[id].unlocked ? s.martial[id].level : 0);
       d.onSfx = (k) => audio.sfx(k);
       d.onFlash = () => { hud.flash.classList.remove('is-on'); void hud.flash.offsetWidth; hud.flash.classList.add('is-on'); };
-      if (t.boss) versus(s, t, setup.required, () => go(d));
-      else go(d);
+      const pct = Math.round(setup.required * 100);
+      versus(
+        t.boss ? String(t.boss) : 'thief',
+        meSide(s),
+        t.boss
+          ? { tag: 'Boss', name: t.name, sub: `${BOSSES[t.boss].subtitle.split(' · ')[0]} · précision exigée ${pct} %` }
+          : { tag: 'Voleur', name: t.name, sub: `Niveau ${t.level} · précision exigée ${pct} %` },
+        'BAGARRE !',
+        () => go(d),
+      );
     });
 
     const go = (d: ReturnType<typeof dojo3d>) => {
@@ -458,8 +475,7 @@ export function setupDojo(host: DojoHost) {
       hud.title.innerHTML = t.boss
         ? `<span class="is-boss">${BOSSES[t.boss].subtitle}</span><strong>${t.name}</strong><em>Série de ${s.streak} · il faut ${Math.round(setup.required * 100)} % de précision · ${power}</em>`
         : `<span>Bagarre ! · ${power}</span><strong>${t.name}</strong><em>Niveau ${t.level}${s.streak ? ` · série de ${s.streak}` : ''} · il faut ${Math.round(setup.required * 100)} % de précision pour le mettre KO</em>`;
-      // Pour un boss, l'écran VS a déjà tout présenté : pas de carton titre
-      if (!t.boss) { hud.title.classList.remove('is-on'); void hud.title.offsetWidth; hud.title.classList.add('is-on'); }
+      // L'écran VS a déjà tout présenté : pas de carton titre
       hud.move.textContent = '';
       resize();
       audio.start(chart.bpm);
@@ -469,22 +485,23 @@ export function setupDojo(host: DojoHost) {
     };
   }
 
+  interface VsSide { tag: string; name: string; sub: string }
   /**
-   * Écran « VS » avant un combat de boss : deux bandeaux en biais avec les portraits 3D,
-   * un grand « VS », puis « PRÊT ? » et « BAGARRE ! ». Environ 3,6 s, puis `then()`.
+   * Écran « VS » avant chaque combat (cours du dojo, voleur, boss) : deux bandeaux en biais avec les
+   * portraits 3D, un grand « VS », puis « PRÊT ? » et « BAGARRE ! » (ou « HAJIME ! » au dojo). ~3,7 s, puis `then()`.
    */
-  function versus(s: State, t: NonNullable<State['thief']>, required: number, then: () => void) {
+  function versus(theme: string, left: VsSide, right: VsSide, goWord: string, then: () => void) {
     const vs = $('[data-vs]');
     const d = dojo3d();
     const r = host.scene.renderer;
     $<HTMLImageElement>('[data-vs-img="l"]').src = d.portrait(r, 'player');
     $<HTMLImageElement>('[data-vs-img="r"]').src = d.portrait(r, 'partner');
-    const power = fighterLevel(s) < 0 ? 'à mains nues' : `Puissance ${String(fightPower(s)).replace('.', ',')}`;
-    $('[data-vs-name="l"]').textContent = 'Le roi du barbecue';
-    $('[data-vs-sub="l"]').textContent = `${power} · série de ${s.streak}`;
-    $('[data-vs-name="r"]').textContent = t.name;
-    $('[data-vs-sub="r"]').textContent = `${BOSSES[t.boss!].subtitle.split(' · ')[0]} · précision exigée ${Math.round(required * 100)} %`;
-    vs.dataset.boss = String(t.boss);
+    for (const [k, side] of [['l', left], ['r', right]] as const) {
+      $(`.vs-${k} .vs-tag`).textContent = side.tag;
+      $(`[data-vs-name="${k}"]`).textContent = side.name;
+      $(`[data-vs-sub="${k}"]`).textContent = side.sub;
+    }
+    vs.dataset.boss = theme;
     const go = $('[data-vs-go]');
     go.textContent = '';
     vs.hidden = false;
@@ -492,10 +509,16 @@ export function setupDojo(host: DojoHost) {
     audio.sfx('whoosh');
     setTimeout(() => { audio.sfx('heavy'); audio.sfx('slam'); }, 650);      // le « VS » claque
     setTimeout(() => { go.textContent = 'PRÊT ?'; go.className = 'vs-go is-ready'; }, 1900);
-    setTimeout(() => { go.textContent = 'BAGARRE !'; go.className = 'vs-go is-go'; audio.sfx('gong'); }, 2800);
+    setTimeout(() => { go.textContent = goWord; go.className = 'vs-go is-go'; audio.sfx('gong'); }, 2800);
     setTimeout(() => { vs.classList.add('is-out'); }, 3400);
     setTimeout(() => { vs.hidden = true; vs.classList.remove('is-on', 'is-out'); then(); }, 3750);
   }
+
+  /** Bandeau de gauche : toi, avec ta puissance de combat. */
+  const meSide = (s: State, tag = 'Challenger'): VsSide => ({
+    tag, name: 'Le roi du barbecue',
+    sub: `${fighterLevel(s) < 0 ? 'À mains nues' : `Puissance ${String(fightPower(s)).replace('.', ',')}`}${s.streak ? ` · série de ${s.streak}` : ''}`,
+  });
 
   function endFight(L: Live, abandoned: boolean, acc: number, grade: string) {
     const s = host.state();

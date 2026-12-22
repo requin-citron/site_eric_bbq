@@ -609,3 +609,6 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
   .vs-txt em { font-size: .7rem; }
 }
 .gt-odds { margin: 4px 0 0 !important; font-family: var(--font-label); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: #ffd23f; }
+
+.vs[data-boss="thief"] { --boss: #3a0d0d; --boss2: #ff5a3c; }
+.vs[data-boss="lesson"] { --boss: #1e3d22; --boss2: #9fd18b; }

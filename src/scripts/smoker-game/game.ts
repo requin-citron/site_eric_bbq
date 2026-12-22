@@ -370,7 +370,7 @@ export const THIEF_TIME = 1.5;
 /* ---------- Série de victoires (killstreak) ---------- */
 
 /**
- * Les trois boss de fin de série. Précision exigée : `required` à puissance 0, puis −16 points
+ * Les trois boss de fin de série. Précision exigée : `required` à puissance 0, puis −26 points
  * à puissance maximale (s'entraîner au dojo paie). `chart` : niveau de la partition.
  */
 export const BOSSES: Record<number, { name: string; subtitle: string; level: number; chart: number; required: number; notes: number }> = {
@@ -378,8 +378,8 @@ export const BOSSES: Record<number, { name: string; subtitle: string; level: num
   9: { name: 'L’Inspecteur des Fraudes', subtitle: 'Boss 2 sur 3', level: 8, chart: 3, required: 0.82, notes: 20 },
   10: { name: 'L’U.R.S.S.A.F.', subtitle: 'Boss final · Union pour le Recouvrement des Saucisses, Sauces Agricoles et Fumées', level: 10, chart: 4, required: 0.86, notes: 24 },
 };
-/** Bonus de précision des boss à puissance maximale. */
-export const BOSS_POWER_BONUS = 0.16;
+/** Bonus de précision des boss à puissance maximale (−26 points). */
+export const BOSS_POWER_BONUS = 0.26;
 export type StreakRewardId = 'tournee' | 'garde' | 'billets' | 'bombe';
 /** Récompenses automatiques, débloquées en atteignant la série indiquée. */
 export const STREAK_REWARDS: { at: number; id: StreakRewardId; name: string; desc: string }[] = [
@@ -481,13 +481,16 @@ export function letThiefGo(s: State) { if (s.thief) theft(s); }
 /** Puissance maximale : 5 + 5 + 1,5 × 5. */
 export const MAX_FIGHT_POWER = MAX_LEVEL * 3.5;
 
+/** Niveau de bagarreur atteint à puissance maximale (au-dessus des voleurs ordinaires, plafonnés à 5). */
+export const MAX_FIGHTER_LEVEL = 6.5;
+
 /**
- * Ton niveau effectif de bagarreur, de 0 à 5, tiré de la puissance de combat (toutes disciplines).
+ * Ton niveau effectif de bagarreur, de 0 à 6,5, tiré de la puissance de combat (toutes disciplines).
  * Sans aucune inscription : −1 (bagarre à mains nues, plus dure).
  */
 export function fighterLevel(s: State): number {
   if (!COMBAT.some((c) => s.martial[c.id].unlocked)) return -1;
-  return (fightPower(s) / MAX_FIGHT_POWER) * MAX_LEVEL;
+  return (fightPower(s) / MAX_FIGHT_POWER) * MAX_FIGHTER_LEVEL;
 }
 
 /** Style du combat (gestes et tenue) : la discipline la mieux maîtrisée, le MMA d'abord à égalité. */

@@ -108,10 +108,10 @@ describe('boss et bombe', () => {
     expect(last.name).toContain('U.R.S.S.A.F.');
   });
 
-  it('les boss suivent la puissance de combat : de 78–86 % à puissance 0, jusqu’à 62–70 % au maximum', () => {
+  it('les boss suivent la puissance de combat : de 78–86 % à puissance 0, jusqu’à 52–60 % au maximum', () => {
     const weak = phase2(false);            // aucune discipline
     const strong = phase2(true);           // tout au niveau 5
-    const expected: Record<number, [number, number, number]> = { 8: [3, 0.78, 0.62], 9: [3, 0.82, 0.66], 10: [4, 0.86, 0.70] };
+    const expected: Record<number, [number, number, number]> = { 8: [3, 0.78, 0.52], 9: [3, 0.82, 0.56], 10: [4, 0.86, 0.60] };
     for (const b of [8, 9, 10]) {
       for (const s of [weak, strong]) { s.streak = b - 1; s.thief = null; G.spawnThief(s); }
       const fw = G.fightSetup(weak), fs = G.fightSetup(strong);
@@ -129,11 +129,11 @@ describe('boss et bombe', () => {
     expect(req(9)).toBeGreaterThan(req(8));
   });
 
-  it('un boss battu de justesse ne suffit pas (69 % contre l’U.R.S.S.A.F., puissance max)', () => {
+  it('un boss battu de justesse ne suffit pas (59 % contre l’U.R.S.S.A.F., puissance max)', () => {
     const s = phase2();
     s.streak = 9;
     G.spawnThief(s);
-    expect(G.resolveFight(s, 0.69).won).toBe(false);
+    expect(G.resolveFight(s, 0.59).won).toBe(false);
     expect(s.streak).toBe(0);
     expect(s.nukeReady).toBe(false);
   });

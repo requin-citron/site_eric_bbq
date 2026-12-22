@@ -102,7 +102,8 @@ describe('combat', () => {
     expect(G.fighterLevel(s)).toBe(0);
     for (const c of G.COMBAT) s.martial[c.id] = { unlocked: true, level: G.MAX_LEVEL };
     expect(G.fightPower(s)).toBe(G.MAX_FIGHT_POWER);
-    expect(G.fighterLevel(s)).toBe(5);
+    expect(G.fighterLevel(s)).toBe(G.MAX_FIGHTER_LEVEL);
+    expect(G.MAX_FIGHTER_LEVEL).toBeGreaterThan(5); // tout au max : au-dessus des voleurs ordinaires
   });
 
   it('le style du combat est la discipline la mieux maîtrisée (le MMA à égalité)', () => {

@@ -39,6 +39,12 @@ const { saveKey } = Astro.props;
       <span class="gt-time"><span data-f="thiefTime"></span></span>
       <div class="gt-actions" data-thief-actions></div>
     </div>
+    <aside class="ks-hud" data-ks hidden aria-label="Série de victoires">
+      <button type="button" class="ks-head" data-act="open-streak" title="Voir les récompenses de série (K)">
+        <span>Série</span><strong data-f="ksCount">0</strong><em data-f="ksBest"></em>
+      </button>
+      <ol class="ks-list" data-ks-list></ol>
+    </aside>
     <div class="game-toasts" data-toasts aria-live="polite"></div>
     <div class="tp-flash" data-tp aria-hidden="true"></div>
 

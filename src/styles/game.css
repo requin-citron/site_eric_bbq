@@ -475,3 +475,54 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 
 .game.is-nuke .game-top, .game.is-nuke .game-gauge, .game.is-nuke .game-toasts, .game.is-nuke .game-thief, .game.is-nuke .game-tip { display: none; }
 .game.is-nuke .game-panel { opacity: .35; pointer-events: none; }
+
+/* ---------- Panneau de série (style « killstreak ») ---------- */
+.ks-hud {
+  position: absolute; z-index: 5; right: 12px; top: 84px; width: 230px;
+  background: rgba(19, 17, 16, .86); border: 1px solid var(--line); backdrop-filter: blur(6px);
+  font-family: var(--font-label);
+}
+.ks-head { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 8px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); cursor: pointer; text-align: left; }
+.ks-head:hover { background: rgba(255, 99, 0, .08); }
+.ks-head span { text-transform: uppercase; letter-spacing: .1em; font-size: .72rem; color: var(--muted); }
+.ks-head strong { font-family: var(--font-display); font-size: 1.6rem; line-height: 1; color: #ffb38a; }
+.ks-head strong::before { content: '🔥 '; font-size: 1rem; }
+.ks-head em { margin-left: auto; font-style: normal; font-size: .68rem; color: var(--muted); }
+.ks-list { list-style: none; margin: 0; padding: 6px; display: grid; gap: 4px; }
+.ks-item { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; padding: 6px; border: 1px solid transparent; opacity: .55; }
+.ks-item.is-got { opacity: .8; }
+.ks-item.is-next { opacity: 1; border-color: var(--accent); background: rgba(255, 99, 0, .08); }
+.ks-item.is-active { opacity: 1; }
+.ks-icon { display: grid; place-items: center; width: 30px; height: 30px; background: #26221f; font-size: 1rem; }
+.ks-item.is-got .ks-icon { background: rgba(159, 209, 139, .18); }
+.ks-body { display: grid; gap: 4px; min-width: 0; }
+.ks-name { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ks-bar { display: block; height: 4px; background: #26221f; }
+.ks-bar span { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+.ks-item.is-got .ks-bar span { background: #9fd18b; }
+.ks-at { font-size: .68rem; color: var(--muted); white-space: nowrap; }
+.ks-item.is-next .ks-at { color: var(--accent); }
+.ks-item.is-active .ks-at { color: #9fd18b; }
+/* La bombe : toujours en haut, toujours visible */
+.ks-item.is-bomb { opacity: 1; border-color: rgba(255, 201, 61, .35); }
+.ks-item.is-bomb .ks-icon { background: rgba(255, 201, 61, .15); }
+.ks-item.is-bomb .ks-name, .ks-item.is-bomb .ks-at { color: #ffc93d; }
+.ks-item.is-bomb.is-got { border-color: #ffc93d; box-shadow: 0 0 16px rgba(255, 201, 61, .35); animation: nuke-pulse 1.2s ease-in-out infinite; }
+.ks-pips { display: flex; gap: 2px; }
+.ks-pips i { flex: 1; height: 5px; background: #26221f; }
+.ks-pips i.boss { background: #3a2f15; }
+.ks-pips i.on { background: #ffb38a; }
+.ks-pips i.on.boss { background: #ffc93d; }
+.ks-launch { grid-column: 1 / -1; justify-content: center; background: #ffc93d !important; color: #1a1205 !important; }
+.game.is-dojo .ks-hud { display: none; }
+@media (max-width: 860px) {
+  .ks-hud { top: auto; bottom: 8px; right: 8px; width: auto; }
+  .ks-head { padding: 6px 8px; }
+  .ks-head em { display: none; }
+  .ks-list { grid-auto-flow: column; padding: 4px; gap: 3px; }
+  .ks-item { grid-template-columns: 26px; padding: 4px; }
+  .ks-body, .ks-at { display: none; }
+  .ks-icon { width: 26px; height: 26px; font-size: .85rem; }
+  .ks-launch { grid-column: auto; padding: 4px 6px; font-size: .65rem; }
+}
+@media (max-width: 860px) { .ks-hud .ks-launch { display: none; } }

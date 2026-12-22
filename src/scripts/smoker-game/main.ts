@@ -96,6 +96,7 @@ function start(root: HTMLElement) {
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
       case 'start': $('[data-intro]').hidden = true; setSpeed(1); break;
+      case 'open-streak': treeTab = 'streak'; for (const k of ['tree', 'ctree', 'streakTree']) delete keys[k]; openDialog('tree'); break;
       case 'nuke':
         if (!s.nukeReady) break;
         if (!confirm('Lancer la bombe atomique au fumé ? La partie sera terminée (nouvelle partie obligatoire).')) break;
@@ -138,6 +139,7 @@ function start(root: HTMLElement) {
     if (k === 'u') { openDialog('tree'); return; }
     if (k === 's') { openDialog('settings'); return; }
     if (k === 'd' && inPhase2(s)) { dojo.open(); return; }
+    if (k === 'k' && inPhase2(s)) { treeTab = 'streak'; for (const key of ['tree', 'ctree', 'streakTree']) delete keys[key]; openDialog('tree'); return; }
     if (k === 'b') addLog(s);
     else if (k === 'c') toggleLid(s);
     else if (k === ' ') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
@@ -353,6 +355,32 @@ function start(root: HTMLElement) {
       field('streak').title = `Série de victoires : ${s.streak} (record ${s.bestStreak})${next ? `. Prochaine récompense à ${next.at} : ${next.name}` : ''}`;
     }
     field('nukeBtn').hidden = !s.nukeReady || s.nuked;
+    // Panneau de série, toujours visible en phase 2 : on voit la bombe arriver
+    const ks = $('[data-ks]');
+    ks.hidden = !inPhase2(s) || dojo.isOpen() || scene.mode === 'nuke' || s.nuked;
+    if (!ks.hidden) {
+      set(field('ksCount'), String(s.streak));
+      set(field('ksBest'), `record ${s.bestStreak}`);
+      const ICONS: Record<string, string> = { tournee: '🍻', garde: '🛡️', billets: '💸', bombe: '☢️' };
+      const next = STREAK_REWARDS.find((r) => r.at > s.streak);
+      rebuild('ks', `${s.streak}|${s.nukeReady}|${s.bodyguard}|${s.billets}|${s.clock < s.tourneeUntil}`, $('[data-ks-list]'), () => [...STREAK_REWARDS].reverse().map((r) => {
+        const got = s.streak >= r.at || (r.id === 'bombe' && s.nukeReady);
+        const active = (r.id === 'tournee' && s.clock < s.tourneeUntil) || (r.id === 'garde' && s.bodyguard) || (r.id === 'billets' && s.billets);
+        const isNext = next?.id === r.id;
+        const left = r.at - s.streak;
+        const pct = Math.min(100, (s.streak / r.at) * 100);
+        const status = r.id === 'bombe' && s.nukeReady ? 'PRÊTE'
+          : active ? 'actif' : got ? '✓' : `encore ${left}`;
+        const pips = r.id === 'bombe' ? `<span class="ks-pips">${Array.from({ length: NUKE_STREAK }, (_, i) => `<i class="${i < s.streak ? 'on' : ''}${i >= 7 ? ' boss' : ''}"></i>`).join('')}</span>` : '';
+        return `<li class="ks-item${got ? ' is-got' : ''}${isNext ? ' is-next' : ''}${active ? ' is-active' : ''}${r.id === 'bombe' ? ' is-bomb' : ''}" title="${r.desc}">
+          <span class="ks-icon" aria-hidden="true">${ICONS[r.id]}</span>
+          <span class="ks-body"><span class="ks-name">${r.name}</span>
+            ${pips || `<span class="ks-bar"><span style="width:${pct}%"></span></span>`}</span>
+          <span class="ks-at">${status}</span>
+          ${r.id === 'bombe' && s.nukeReady ? '<button type="button" class="btn btn-primary btn-sm ks-launch" data-act="nuke">☢ Lancer</button>' : ''}
+        </li>`;
+      }).join(''));
+    }
     if (th) {
       set(field('thiefName'), th.name);
       set(field('thiefLevel'), th.boss ? BOSSES[th.boss].subtitle.split(' · ')[0] : `niveau ${th.level}${s.streak ? ` · série ${s.streak}` : ''}`);

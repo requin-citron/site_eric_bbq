@@ -35,6 +35,7 @@ const { saveKey } = Astro.props;
 
     <div class="game-thief" data-thief hidden role="alert">
       <p class="gt-title"><span aria-hidden="true">⚠</span> <strong data-f="thiefName"></strong> <em data-f="thiefLevel"></em></p>
+      <p class="gt-odds" data-f="thiefOdds"></p>
       <p class="gt-text" data-f="thiefText"></p>
       <span class="gt-time"><span data-f="thiefTime"></span></span>
       <div class="gt-actions" data-thief-actions></div>
@@ -70,6 +71,19 @@ const { saveKey } = Astro.props;
         <p class="fair-hint" data-fair-hint>Vise, maintiens pour la puissance, relâche dans la zone verte.</p>
       </div>
       <div class="dojo-panel dojo-result fair-result" data-fair-result hidden></div>
+    </div>
+    <div class="vs" data-vs hidden aria-live="polite">
+      <div class="vs-lines" aria-hidden="true"></div>
+      <div class="vs-side vs-l">
+        <img data-vs-img="l" alt="" />
+        <div class="vs-txt"><span class="vs-tag">Challenger</span><strong data-vs-name="l"></strong><em data-vs-sub="l"></em></div>
+      </div>
+      <div class="vs-side vs-r">
+        <img data-vs-img="r" alt="" />
+        <div class="vs-txt"><span class="vs-tag">Boss</span><strong data-vs-name="r"></strong><em data-vs-sub="r"></em></div>
+      </div>
+      <div class="vs-mid" aria-hidden="true">VS</div>
+      <div class="vs-go" data-vs-go></div>
     </div>
     <div class="game-toasts" data-toasts aria-live="polite"></div>
     <div class="tp-flash" data-tp aria-hidden="true"></div>
@@ -165,7 +179,7 @@ const { saveKey } = Astro.props;
       <div class="gp-row">
         <button type="button" class="btn btn-primary" data-act="open" data-arg="shop">Acheter <kbd>A</kbd></button>
         <button type="button" class="btn btn-ghost" data-act="open" data-arg="tree">Améliorations <span class="gp-count" data-f="treeCount"></span> <kbd>U</kbd></button>
-        <button type="button" class="btn btn-ghost gp-fair" data-act="open-fair">🎯 Chamboule-tout <kbd>T</kbd></button>
+        <button type="button" class="btn btn-ghost gp-fair" data-act="open-fair">Chamboule-tout <kbd>T</kbd></button>
         <button type="button" class="btn btn-primary gp-nuke" data-act="nuke" data-f="nukeBtn" hidden>☢ Lancer la bombe</button>
         <button type="button" class="btn btn-ghost gp-dojo" data-act="open-dojo" data-f="dojoBtn" hidden>🥋 Dojo <kbd>D</kbd></button>
       </div>

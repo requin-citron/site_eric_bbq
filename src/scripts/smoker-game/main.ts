@@ -8,7 +8,7 @@ import {
 import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
 import { setupFair } from './fair-ui';
-import { BOSSES, BOSS_POWER_BONUS, COMBAT, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
+import { BOSSES, BOSS_POWER_BONUS, COMBAT, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
 export type GameApi = ReturnType<typeof start>;
@@ -412,10 +412,12 @@ function start(root: HTMLElement) {
       const left = th.time / th.max;
       field('thiefTime').style.width = `${left * 100}%`;
       field('thiefTime').classList.toggle('is-low', left < 0.35);
-      const power = fightPower(s);
+      // Tes chances, en haut de l'alerte : puissance de combat et précision exigée
       const bare = fighterLevel(s) < 0;
-      rebuild('thief', `${th.id}|${power}|${bare}`, $('[data-thief-actions]'), () =>
-        `<button type="button" class="btn btn-primary btn-sm" data-act="fight">Bagarre ! <small>${bare ? 'à mains nues' : `puissance ${String(power).replace('.', ',')} / ${String(MAX_FIGHT_POWER).replace(".", ",")}`}</small></button>` +
+      const fmt = (n: number) => String(n).replace('.', ',');
+      set(field('thiefOdds'), `${bare ? 'À mains nues' : `Ta puissance : ${fmt(fightPower(s))} / ${fmt(MAX_FIGHT_POWER)}`} · Précision exigée : ${Math.round(fightSetup(s).required * 100)} %`);
+      rebuild('thief', String(th.id), $('[data-thief-actions]'), () =>
+        '<button type="button" class="btn btn-primary btn-sm" data-act="fight">Bagarre !</button>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-act="let-go">Laisser filer</button>');
     }
     // Entrée en phase 2 : un écran, une seule fois par partie

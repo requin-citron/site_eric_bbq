@@ -76,6 +76,9 @@ export class DojoAudio {
     return ctx;
   }
 
+  /** Prépare la carte son (à appeler sur un geste du joueur) pour jouer des bruitages hors morceau. */
+  warm() { const ctx = this.ensure(); if (ctx) void ctx.resume(); }
+
   setMuted(m: boolean) {
     this.muted = m;
     try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* idem */ }

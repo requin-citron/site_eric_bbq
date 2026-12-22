@@ -482,6 +482,52 @@ export class Dojo {
     }
   }
 
+  /**
+   * Portrait d'un combattant (gros plan buste) rendu hors écran, pour l'écran « VS » des boss.
+   * Renvoie une image (data URL).
+   */
+  portrait(renderer: THREE.WebGLRenderer, who: 'player' | 'partner', w = 360, h = 440): string {
+    const f = who === 'player' ? this.player : this.partner;
+    const other = who === 'player' ? this.partner : this.player;
+    f.update(0, this.clock); // pose à jour
+    // L'adversaire et les panneaux flottants sortent du cadre le temps de la photo
+    other.root.visible = false;
+    const sprites: THREE.Object3D[] = [];
+    f.root.traverse((o) => { if (o instanceof THREE.Sprite && o.visible) { o.visible = false; sprites.push(o); } });
+    const chest = f.worldOf('chest');
+    const ry = f.root.rotation.y;
+    const fwd = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
+    const side = new THREE.Vector3(Math.cos(ry), 0, -Math.sin(ry));
+    const cam = new THREE.PerspectiveCamera(32, w / h, 0.05, 60);
+    cam.position.copy(chest).addScaledVector(fwd, 1.9).addScaledVector(side, who === 'player' ? -0.45 : 0.45).add(new THREE.Vector3(0, 0.1, 0));
+    cam.lookAt(chest.x, chest.y + 0.1, chest.z);
+    // Éclairage de studio le temps de la photo
+    const key = new THREE.PointLight(0xfff0dc, 7, 6, 1.5);
+    key.position.copy(cam.position).add(new THREE.Vector3(0, 0.6, 0));
+    const rim = new THREE.PointLight(who === 'player' ? 0xff7a1a : 0x6fa0ff, 9, 5, 1.5);
+    rim.position.copy(chest).addScaledVector(fwd, -1).add(new THREE.Vector3(0, 0.8, 0));
+    this.scene.add(key, rim);
+    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 });
+    rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt);
+    renderer.render(this.scene, cam);
+    const px = new Uint8Array(w * h * 4);
+    renderer.readRenderTargetPixels(rt, 0, 0, w, h, px);
+    renderer.setRenderTarget(prev);
+    this.scene.remove(key, rim);
+    rt.dispose();
+    other.root.visible = true;
+    for (const o of sprites) o.visible = true;
+    // Les pixels arrivent la tête en bas : on retourne l'image
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d')!;
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL('image/png');
+  }
+
   resize(aspect: number) {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();

@@ -280,5 +280,11 @@ export class Fighter {
     this.apply();
   }
 
+  /** Libère la mémoire graphique (géométries et matériaux). */
+  dispose() {
+    this.root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    Object.values(this.mats).forEach((m) => m.dispose());
+  }
+
   worldOf(end: keyof Fighter['ends']) { return this.ends[end].getWorldPosition(new THREE.Vector3()); }
 }

@@ -7,6 +7,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FeteSquare, makeFigure } from './decor';
 import { Dojo } from './dojo';
+import { Cloud, type Particle } from './particles';
 import { PRODUCTS, ZONE, isOpen, slotCount, statusOf, type ProductId, type State } from './game';
 
 export type Pick =
@@ -46,7 +47,7 @@ const tag = <T extends THREE.Object3D>(o: T, pick: Pick, label: string): T => {
   return o;
 };
 
-interface Puff { sprite: THREE.Sprite; mat: THREE.SpriteMaterial; vel: THREE.Vector3; life: number; max: number; size: number; alive: boolean }
+interface Puff { sprite: Particle; mat: Particle; vel: THREE.Vector3; life: number; max: number; size: number; alive: boolean }
 interface Walker { group: THREE.Group; target: THREE.Vector3; leaving: boolean; bubble: THREE.Sprite; phase: number }
 
 export class SmokerScene {
@@ -84,6 +85,8 @@ export class SmokerScene {
   private embers: Puff[] = [];
   private staff: { id: 'apprenti' | 'second' | 'serveur'; g: THREE.Group; baseRot: number }[] = [];
   private emberTimer = 0;
+  private smokeCloud!: Cloud;
+  private emberCloud!: Cloud;
   private down = { x: 0, y: 0, t: 0 };
   private hovered: THREE.Object3D | null = null;
 
@@ -417,13 +420,10 @@ export class SmokerScene {
       g.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = g; c.fillRect(0, 0, 64, 64);
     });
-    for (let i = 0; i < 160; i++) {
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 });
-      const sprite = new THREE.Sprite(mat);
-      sprite.visible = false;
-      this.scene.add(sprite);
-      this.puffs.push({ sprite, mat, vel: new THREE.Vector3(), life: 0, max: 1, size: 1, alive: false });
-    }
+    // Toute la fumée en un seul appel de dessin
+    this.smokeCloud = new Cloud(160, tex);
+    this.scene.add(this.smokeCloud.mesh);
+    for (const it of this.smokeCloud.items) this.puffs.push({ sprite: it, mat: it, vel: new THREE.Vector3(), life: 0, max: 1, size: 1, alive: false });
   }
 
   /** L'équipe (branche Automatisation) : tablier blanc et calot orange. Visibles une fois embauchés. */
@@ -487,14 +487,9 @@ export class SmokerScene {
       g.addColorStop(1, 'rgba(255,120,0,0)');
       c.fillStyle = g; c.fillRect(0, 0, 32, 32);
     });
-    for (let i = 0; i < 50; i++) {
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(3, 1.4, 0.4) });
-      const sprite = new THREE.Sprite(mat);
-      sprite.visible = false;
-      sprite.scale.setScalar(0.06);
-      this.scene.add(sprite);
-      this.embers.push({ sprite, mat, vel: new THREE.Vector3(), life: 0, max: 1, size: 0.06, alive: false });
-    }
+    this.emberCloud = new Cloud(50, tex, { blending: THREE.AdditiveBlending, color: new THREE.Color(3, 1.4, 0.4) });
+    this.scene.add(this.emberCloud.mesh);
+    for (const it of this.emberCloud.items) { it.scale.setScalar(0.06); this.embers.push({ sprite: it, mat: it, vel: new THREE.Vector3(), life: 0, max: 1, size: 0.06, alive: false }); }
   }
 
   private emit(pos: THREE.Vector3, quality: number, big: boolean) {
@@ -586,6 +581,27 @@ export class SmokerScene {
       }
     }
     return { mesh: g, mats };
+  }
+
+  quality: 'high' | 'low' = 'high';
+  /**
+   * Qualité graphique. « low » : résolution 1×, sans halo lumineux (bloom) ni ombres portées.
+   * S'applique aussi au dojo (même moteur de rendu).
+   */
+  setQuality(q: 'high' | 'low') {
+    if (q === this.quality) return;
+    this.quality = q;
+    const high = q === 'high';
+    this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, 1.75) : 1);
+    this.bloom.enabled = high;
+    this.renderer.shadowMap.enabled = high;
+    const recompile = (root: THREE.Object3D) => root.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { x.needsUpdate = true; });
+    });
+    recompile(this.scene);
+    if (this.dojo) recompile(this.dojo.scene);
+    this.resize();
   }
 
   /** Téléporte la caméra au dojo, ou ramène sur la place. */
@@ -688,6 +704,9 @@ export class SmokerScene {
       e.sprite.position.addScaledVector(e.vel, dt);
       e.mat.opacity = (1 - e.life / e.max) * (0.6 + Math.random() * 0.4);
     }
+
+    this.smokeCloud.sync();
+    this.emberCloud.sync();
 
     // Viandes sur la grille
     const live = new Set<number>();

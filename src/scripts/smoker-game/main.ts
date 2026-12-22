@@ -175,6 +175,7 @@ function start(root: HTMLElement) {
     resume();
   }
   function renderSettings() {
+    syncQualityUi();
     const stars5 = (r: number) => '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r));
     $('[data-current]').innerHTML = `
       <p class="gd-now"><span>Partie en cours</span> <strong>Jour ${dayOf(s)} · ${clockLabel(s)}</strong> · ${euro(s.money)} · ${s.served} clients servis</p>`;
@@ -461,10 +462,42 @@ function start(root: HTMLElement) {
     }
   }
 
+  /* ---------- Qualité graphique ---------- */
+  const QUALITY_KEY = 'low-slow-tycoon-quality';
+  let qualityPref: 'auto' | 'high' | 'low' = 'auto';
+  try { qualityPref = (localStorage.getItem(QUALITY_KEY) as typeof qualityPref) || 'auto'; } catch { /* défaut */ }
+  if (qualityPref !== 'auto') scene.setQuality(qualityPref);
+  // Mode auto : on mesure la fluidité pendant les premières secondes de jeu
+  const probe = { frames: 0, time: 0, done: qualityPref !== 'auto' };
+  const syncQualityUi = () => {
+    root.querySelectorAll<HTMLInputElement>('[data-quality]').forEach((r) => { r.checked = r.value === qualityPref; });
+    set(field('qualityNote'), qualityPref === 'auto' ? `Actuellement : ${scene.quality === 'high' ? 'élevée' : 'économie'}.` : '');
+  };
+  root.querySelectorAll<HTMLInputElement>('[data-quality]').forEach((r) => r.addEventListener('change', () => {
+    qualityPref = r.value as typeof qualityPref;
+    try { localStorage.setItem(QUALITY_KEY, qualityPref); } catch { /* idem */ }
+    if (qualityPref === 'auto') { scene.setQuality('high'); Object.assign(probe, { frames: 0, time: 0, done: false }); }
+    else { scene.setQuality(qualityPref); probe.done = true; }
+    syncQualityUi();
+  }));
+  syncQualityUi();
+
   let prev = performance.now();
   function frame(now: number) {
-    const dt = Math.min(0.1, (now - prev) / 1000);
+    const raw = (now - prev) / 1000;
+    const dt = Math.min(0.1, raw);
     prev = now;
+    if (!probe.done && !document.hidden && raw < 0.5) {
+      probe.frames++; probe.time += raw;
+      if (probe.time > 4) {
+        probe.done = true;
+        if (probe.frames / probe.time < 40 && scene.quality === 'high') {
+          scene.setQuality('low');
+          s.messages.push({ text: 'Graphismes passés en mode économie pour plus de fluidité (⚙ Réglages pour changer).', tone: 'info' });
+        }
+        syncQualityUi();
+      }
+    }
     if (speed > 0) {
       // 1 s réelle = 5 min de jeu en ×1 ; sous-pas pour garder une simulation stable.
       let dh = (dt * 5 * speed) / 60;

@@ -282,6 +282,7 @@ export class Dojo {
     // Les tenues changent la forme (kimono ↔ short, gants) : on recrée les deux combattants
     const make = (look: Look, x: number, ry: number) => { const f = new Fighter(look); f.place(x, 0.2, ry); return f; };
     this.scene.remove(this.player.root, this.partner.root);
+    this.player.dispose(); this.partner.dispose();
     this.player = make({ ...L.player, belt: id === 'bjj' ? BELTS[level] : L.player.belt }, -0.85, Math.PI / 2);
     this.partner = make(L.partner, 0.85, -Math.PI / 2);
     this.scene.add(this.player.root, this.partner.root);

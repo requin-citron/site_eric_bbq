@@ -74,7 +74,12 @@ export class DojoAudio {
   stop(fade = 0.8) {
     this.running = false;
     clearInterval(this.timer);
-    if (this.ctx) this.music.gain.setTargetAtTime(0, this.ctx.currentTime, fade / 4);
+    if (this.ctx) {
+      this.music.gain.setTargetAtTime(0, this.ctx.currentTime, fade / 4);
+      // Une fois le son éteint, on met la carte son en veille (rien ne tourne hors des cours)
+      const ctx = this.ctx;
+      setTimeout(() => { if (!this.running) void ctx.suspend(); }, (fade + 2.5) * 1000);
+    }
   }
 
   /* ---------- Morceau : percussions taiko + basse + petite mélodie pentatonique ---------- */

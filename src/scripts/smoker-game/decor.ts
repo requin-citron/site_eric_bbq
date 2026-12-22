@@ -1,6 +1,7 @@
 // Low & Slow Tycoon : le décor, une place de village un soir de fête.
 // Ciel étoilé, façades aux fenêtres allumées, guirlandes, stands, manège et foule qui flâne.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const CENTER = new THREE.Vector3(0, 0, -3);
 
@@ -68,6 +69,7 @@ export class FeteSquare {
     this.tables();
     this.festoons();
     this.crowd();
+    this.mergeStatic();
   }
 
   /* ---------- Ciel ---------- */
@@ -194,10 +196,13 @@ export class FeteSquare {
       b.position.copy(pos);
       b.lookAt(CENTER.x, 0, CENTER.z);
       const front = this.facade(w, h, floors, pick(walls), pick(shutters));
-      // Ordre des faces d'une BoxGeometry : +x, -x, +y, -y, +z (façade vers la place), -z
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, side, side, front, side]);
+      // Volume (matériau commun, fusionné ensuite) + façade tournée vers la place
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), side);
       box.position.y = h / 2;
       b.add(box);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), front);
+      face.position.set(0, h / 2, d / 2 + 0.01);
+      b.add(face);
       const r = new THREE.Mesh(new THREE.CylinderGeometry(d * 0.62, d * 0.62, w + 0.3, 3, 1).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), roof);
       r.scale.set(1, 0.55, 1);
       r.position.y = h + d * 0.62 * 0.275;
@@ -208,9 +213,12 @@ export class FeteSquare {
     const hall = new THREE.Group();
     hall.position.set(CENTER.x - 4, 0, CENTER.z - R + 1);
     hall.lookAt(CENTER.x, 0, CENTER.z);
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(3.2, 15, 3.2), [side, side, side, side, this.facade(3.2, 15, 4, '#a49a85', '#3a3a3a'), side]);
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(3.2, 15, 3.2), side);
     tower.position.set(0, 7.5, 2.6);
     hall.add(tower);
+    const towerFace = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 15), this.facade(3.2, 15, 4, '#a49a85', '#3a3a3a'));
+    towerFace.position.set(0, 7.5, 4.21);
+    hall.add(towerFace);
     const spire = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.5, 4), roof);
     spire.position.set(0, 17.2, 2.6);
     spire.rotation.y = Math.PI / 4;
@@ -284,6 +292,7 @@ export class FeteSquare {
 
   private buildCarousel(pos: THREE.Vector3) {
     const c = this.carousel;
+    c.userData.dynamic = true;
     c.position.copy(pos);
     const stripes = canvasTex(512, 64, (ctx) => {
       for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 ? '#f1e4c8' : '#a8231b'; ctx.fillRect(i * 32, 0, 32, 64); }
@@ -450,6 +459,7 @@ export class FeteSquare {
     const back = [-13, -7, -1.5, 5, 11.5].map((x) => pole(x, -10.5));
     const sideL = pole(-12.5, 8), sideR = pole(13, 9);
     const wire = new THREE.LineBasicMaterial({ color: 0x0c0c0c });
+    const wireSegs: THREE.Vector3[] = [];
     const flagColors = [0xa8231b, 0xf1e4c8, 0x1f4e79, 0xd9b76a, 0x2f6b3a];
     const span = (a: THREE.Vector3, b: THREE.Vector3, sag: number, flags: boolean) => {
       const pts: THREE.Vector3[] = [];
@@ -460,7 +470,7 @@ export class FeteSquare {
         p.y -= Math.sin(t * Math.PI) * sag;
         pts.push(p);
       }
-      this.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wire));
+      for (let i = 0; i < pts.length - 1; i++) wireSegs.push(pts[i], pts[i + 1]);
       pts.forEach((p, i) => {
         if (i === 0 || i === n) return;
         if (flags) {
@@ -482,6 +492,8 @@ export class FeteSquare {
     }
     span(front[0], sideL, 0.8, false);
     span(front[4], sideR, 0.8, false);
+
+    this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wireSegs), wire));
 
     // Ampoules : une seule InstancedMesh, couleurs > 1 pour que le bloom les fasse rayonner
     const geo = new THREE.SphereGeometry(0.06, 8, 6);
@@ -516,10 +528,40 @@ export class FeteSquare {
   private crowd() {
     for (let i = 0; i < 22; i++) {
       const g = makeFigure(100 + i);
+      g.userData.dynamic = true;
       g.scale.setScalar(0.92 + rnd() * 0.16);
       g.position.copy(this.randomSpot());
       this.group.add(g);
       this.npcs.push({ g, target: this.randomSpot(), wait: rnd() * 4, speed: 0.7 + rnd() * 0.6, phase: rnd() * 6, home: false, active: true });
+    }
+  }
+
+  /**
+   * Performance : tout ce qui ne bouge pas (maisons, arbres, stands, tables, mâts…) est fusionné
+   * en un seul objet par matériau. Des centaines d'appels de dessin deviennent quelques dizaines.
+   */
+  private mergeStatic() {
+    this.group.updateMatrixWorld(true);
+    const buckets = new Map<THREE.Material, { geos: THREE.BufferGeometry[]; cast: boolean; receive: boolean; meshes: THREE.Mesh[] }>();
+    const isDynamic = (o: THREE.Object3D | null): boolean => { for (let p = o; p; p = p.parent) if (p.userData.dynamic) return true; return false; };
+    this.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || Array.isArray(o.material) || isDynamic(o)) return;
+      const g = o.geometry;
+      if (!g.index || !g.attributes.normal || !g.attributes.uv) return;
+      let b = buckets.get(o.material);
+      if (!b) { b = { geos: [], cast: false, receive: false, meshes: [] }; buckets.set(o.material, b); }
+      b.geos.push(g.clone().applyMatrix4(o.matrixWorld));
+      b.cast ||= o.castShadow; b.receive ||= o.receiveShadow;
+      b.meshes.push(o);
+    });
+    for (const [material, b] of buckets) {
+      if (b.meshes.length < 2) continue;
+      const merged = mergeGeometries(b.geos, false);
+      if (!merged) continue;
+      for (const m of b.meshes) { m.parent?.remove(m); m.geometry.dispose(); }
+      const mesh = new THREE.Mesh(merged, material);
+      mesh.castShadow = b.cast; mesh.receiveShadow = b.receive;
+      this.group.add(mesh);
     }
   }
 

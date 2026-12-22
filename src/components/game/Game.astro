@@ -171,6 +171,15 @@ const { saveKey } = Astro.props;
         <button type="button" class="btn btn-ghost btn-sm" data-act="new-game">Nouvelle partie</button>
       </section>
       <section class="gd-sec">
+        <h3>Graphismes <small>si le jeu rame, passe en économie</small></h3>
+        <div class="gd-choice" role="radiogroup" aria-label="Qualité graphique">
+          <label><input type="radio" name="quality" value="auto" data-quality /> Auto <small>s’adapte à ta machine</small></label>
+          <label><input type="radio" name="quality" value="high" data-quality /> Élevée <small>halo lumineux, ombres</small></label>
+          <label><input type="radio" name="quality" value="low" data-quality /> Économie <small>plus fluide</small></label>
+        </div>
+        <p class="gd-note" data-f="qualityNote"></p>
+      </section>
+      <section class="gd-sec">
         <h3>Remonter le temps <small>un point de retour toutes les 2 h de jeu ; revenir en arrière efface ce qui suit</small></h3>
         <div data-rewind></div>
       </section>

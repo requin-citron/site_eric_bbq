@@ -222,6 +222,10 @@ const { saveKey } = Astro.props;
       </section>
       <section class="gd-sec">
         <h3>Remonter le temps <small>un point de retour toutes les 2 h de jeu ; revenir en arrière efface ce qui suit</small></h3>
+        <div class="gd-row-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-act="clean-history">Nettoyer l’historique</button>
+          <small data-f="historyCount"></small>
+        </div>
         <div data-rewind></div>
       </section>
     </div>

@@ -117,6 +117,14 @@ function start(root: HTMLElement) {
         newGame();
         break;
       case 'rewind': restore(Number(arg)); break;
+      case 'clean-history':
+        if (history.length <= 1 || !confirm(`Effacer les ${history.length} points de retour ? Ta partie en cours est conservée.`)) break;
+        history = [];
+        pushSnapshot(history, s);
+        save(s, history, saveKey);
+        renderSettings();
+        s.messages.push({ text: 'Historique nettoyé : il ne reste que le point de retour actuel.', tone: 'info' });
+        break;
     }
     refresh(true);
   });
@@ -199,6 +207,8 @@ function start(root: HTMLElement) {
   }
   function renderSettings() {
     syncQualityUi();
+    set(field('historyCount'), `${history.length} point${history.length > 1 ? 's' : ''} de retour enregistré${history.length > 1 ? 's' : ''}`);
+    root.querySelector<HTMLButtonElement>('[data-act="clean-history"]')!.disabled = history.length <= 1;
     const stars5 = (r: number) => '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r));
     $('[data-current]').innerHTML = `
       <p class="gd-now"><span>Partie en cours</span> <strong>Jour ${dayOf(s)} · ${clockLabel(s)}</strong> · ${euro(s.money)} · ${s.served} clients servis</p>`;

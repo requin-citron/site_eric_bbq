@@ -526,3 +526,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
   .ks-launch { grid-column: auto; padding: 4px 6px; font-size: .65rem; }
 }
 @media (max-width: 860px) { .ks-hud .ks-launch { display: none; } }
+
+.gd-row-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.gd-row-actions small { color: var(--muted); font-size: .8rem; }
+.gd-row-actions { margin: 8px 0 4px; }

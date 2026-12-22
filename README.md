@@ -1,43 +1,62 @@
-# Astro Starter Kit: Minimal
+# Barbecue d’Éric — site vitrine
+
+Site statique construit avec [Astro](https://astro.build). Il ne contient ni base de données ni serveur : le build produit des fichiers HTML, CSS et images à héberger tels quels.
+
+## Prérequis
+
+- Node.js ≥ 22.23.4 (voir `engines` dans `package.json`)
+- npm
+
+## Build de production (release)
 
 ```sh
-npm create astro@latest -- --template minimal
+npm ci            # installe les dépendances exactes du package-lock.json
+npm run build     # génère le site dans ./dist/
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Le dossier **`dist/`** contient le site complet, prêt à être mis en ligne. Les images sont redimensionnées et converties en WebP pendant le build.
 
-## 🚀 Project Structure
+Pour vérifier le résultat avant de le mettre en ligne :
 
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+```sh
+npm run preview   # sert ./dist/ sur http://localhost:4321
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+### Hébergement
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+Il suffit d’envoyer le contenu de `dist/` sur n’importe quel hébergement statique : Cloudflare Pages, Netlify, GitHub Pages, OVH, etc. Sur Cloudflare Pages ou Netlify, configurer :
 
-Any static assets, like images, can be placed in the `public/` directory.
+| Paramètre        | Valeur          |
+| :--------------- | :-------------- |
+| Build command    | `npm run build` |
+| Output directory | `dist`          |
 
-## 🧞 Commands
+## Développement
 
-All commands are run from the root of the project, from a terminal:
+```sh
+npm install
+npm run dev       # http://localhost:4321, rechargement automatique
+```
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+| Page          | URL            |
+| :------------ | :------------- |
+| Grand public  | `/`            |
+| Organisateurs | `/evenements/` |
+| Contact       | `/contact/`    |
+| Widgets (démo, non indexée) | `/widgets/` |
 
-## 👀 Want to learn more?
+## Où modifier quoi
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+| Quoi                                  | Fichier                                     |
+| :------------------------------------ | :------------------------------------------ |
+| Textes, liens, e-mail, menu           | `src/data/site.ts`                          |
+| Photos                                | `src/assets/photos/`                        |
+| Logo                                  | `src/assets/brand/logo.png`                 |
+| Couleurs, polices, style « Fumoir »   | `src/styles/theme.css`                      |
+| Mise en page commune des widgets      | `src/styles/base.css`                       |
+| Widgets (composants)                  | `src/components/widgets/`                   |
+| Pages                                 | `src/pages/`                                |
+
+> ⚠ L’e-mail de contact est provisoire (`eric@exemple.fr`). Il faut le remplacer dans `src/data/site.ts` (constante `email`) avant la mise en ligne.
+
+Les fichiers sources fournis par le client (photos originales, `text.md`) sont dans `img_src/`. Ils ne sont pas utilisés par le build.

@@ -6,11 +6,13 @@ interface Props {
   eyebrow?: string; title: string; text?: string; points?: Point[];
   image: Img; imageAlt: string; reverse?: boolean;
   action?: { label: string; href: string };
+  /** La photo passe en couleurs au survol et quand elle arrive au milieu de l'écran. */
+  colorOnView?: boolean;
 }
-const { eyebrow, title, text, points = [], image, imageAlt, reverse = false, action } = Astro.props;
+const { eyebrow, title, text, points = [], image, imageAlt, reverse = false, action, colorOnView = false } = Astro.props;
 ---
 <div class:list={['featured', { 'featured--reverse': reverse }]}>
-  <div class="featured-media">
+  <div class="featured-media" data-color-on-view={colorOnView ? '' : undefined}>
     <Photo src={image} alt={imageAlt} class="featured-img" sizes="(min-width: 900px) 50vw, 100vw" widths={[600, 900, 1200]} />
   </div>
   <div class="featured-body">
@@ -25,3 +27,4 @@ const { eyebrow, title, text, points = [], image, imageAlt, reverse = false, act
     {action && <a class="btn btn-primary" href={action.href}>{action.label}</a>}
   </div>
 </div>
+{colorOnView && <script>import '../../scripts/color-on-view';</script>}

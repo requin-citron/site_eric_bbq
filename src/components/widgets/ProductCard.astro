@@ -4,7 +4,7 @@ import type { Product } from '../../data/site';
 interface Props { product: Product }
 const { product } = Astro.props;
 ---
-<article class="product-card">
+<article class="product-card" data-color-on-view>
   <div class="product-media">
     <Photo src={product.image} alt={product.alt} class="product-img" sizes="(min-width: 1100px) 20vw, (min-width: 600px) 33vw, 100vw" widths={[300, 500, 800]} />
     {product.badge && <span class="badge product-badge">{product.badge}</span>}

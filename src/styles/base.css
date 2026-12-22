@@ -178,7 +178,11 @@ p { text-wrap: pretty; }
 .product-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: clamp(20px, 3vw, 36px); }
 .product-card { display: flex; flex-direction: column; background: var(--surface); }
 .product-media { position: relative; aspect-ratio: 3 / 4; overflow: hidden; }
-.product-card:hover .product-img { transform: scale(1.04); filter: var(--photo-filter-hover); }
+.product-card:hover .product-img,
+.product-card.is-lit .product-img { transform: scale(1.04); filter: var(--photo-filter-hover); }
+/* Photo « à la une » qui passe en couleurs (survol ou arrivée à l'écran, voir color-on-view.ts) */
+[data-color-on-view]:hover .featured-img,
+[data-color-on-view].is-lit .featured-img { transform: scale(1.03); filter: var(--photo-filter-hover); }
 .product-badge { position: absolute; top: 14px; left: 14px; background: var(--bg); color: var(--ink); }
 .product-body { display: flex; flex-direction: column; gap: 10px; padding: 22px; flex: 1; }
 .product-name { font-size: 1.45rem; }

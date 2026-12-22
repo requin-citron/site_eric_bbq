@@ -446,3 +446,32 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 @keyframes blink { 50% { opacity: .4; } }
 .gt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 860px) { .game-thief { top: 104px; } }
+.gt-actions .btn small { margin-left: 6px; font-size: .7em; opacity: .75; text-transform: none; letter-spacing: 0; }
+
+/* ---------- Série de victoires, boss, bombe ---------- */
+.game-streak { font-family: var(--font-label); font-size: .85rem; color: #ffb38a; letter-spacing: .04em; }
+.game-thief.is-boss { border-color: #ffc93d; box-shadow: 0 0 0 3px rgba(255, 201, 61, .3), 0 10px 30px rgba(0,0,0,.6); background: rgba(20, 14, 4, .94); }
+.game-thief.is-boss .gt-title em { color: #ffc93d; }
+.hud-title span.is-boss { color: #ffc93d; }
+.streak-now { margin: 0 0 12px; font-size: .95rem; }
+.streak-now strong { color: var(--accent); }
+.streak-now .is-boss, .ctree-intro strong { color: #ffc93d; }
+.streak-track { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.streak-track .tree-node::before { display: none; }
+.streak-track .tree-node:last-child[data-state="owned"] { border-color: #ffc93d; box-shadow: 0 0 18px rgba(255, 201, 61, .35); }
+@media (max-width: 900px) { .streak-track { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .streak-track { grid-template-columns: 1fr; } }
+.res-streak { font-size: .9rem; color: #ffb38a; }
+.gp-nuke { background: #ffc93d !important; color: #1a1205 !important; animation: nuke-pulse 1.2s ease-in-out infinite; }
+@keyframes nuke-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 201, 61, .35); } }
+.nuke-flash { position: absolute; inset: 0; z-index: 9; pointer-events: none; background: #fff; opacity: 0; }
+.nuke-flash.is-on { animation: nflash 3s ease-out; }
+@keyframes nflash { 0% { opacity: 1; } 25% { opacity: .9; } 100% { opacity: 0; } }
+.nuke-end { background: rgba(10, 4, 2, .7); }
+.nuke-card { border-color: #ffc93d; box-shadow: 8px 8px 0 #ffc93d; }
+.nuke-stats { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+.nuke-stats li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding: 4px 0; font-size: .9rem; }
+.nuke-stats span { color: var(--muted); }
+
+.game.is-nuke .game-top, .game.is-nuke .game-gauge, .game.is-nuke .game-toasts, .game.is-nuke .game-thief, .game.is-nuke .game-tip { display: none; }
+.game.is-nuke .game-panel { opacity: .35; pointer-events: none; }

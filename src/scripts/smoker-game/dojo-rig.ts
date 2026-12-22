@@ -49,6 +49,9 @@ export interface Look {
   mongkol: boolean;   // bandeau de boxe thaï
   shorts: boolean;    // short (torse nu)
   hood?: boolean;     // capuche et masque (voleur)
+  suit?: boolean;     // costume (boss) : manches et pantalon longs, cravate
+  tie?: number;       // couleur de la cravate
+  badge?: 'urssaf';   // écusson parodique dessiné sur la poitrine
 }
 
 const mat = (color: number, rough = 0.75) => new THREE.MeshStandardMaterial({ color, roughness: rough });
@@ -123,6 +126,24 @@ export class Fighter {
     }
     this.ends.head = head;
     this.ends.chest = chest;
+    if (look.suit) {
+      // Chemise blanche et cravate
+      part('shirt', new THREE.BoxGeometry(0.09, 0.26, 0.01), m.white, chest, 0, 0.17, 0.142).rotation.x = -0.08;
+      part('tie', new THREE.BoxGeometry(0.04, 0.24, 0.012), new THREE.MeshStandardMaterial({ color: look.tie ?? 0x8c1d18, roughness: 0.5 }), chest, 0, 0.15, 0.15).rotation.x = -0.08;
+    }
+    if (look.badge === 'urssaf') {
+      // Écusson parodique (dessin original, ce n'est pas le logo de l'organisme)
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#f2efe8'; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#1c2b4a'; g.lineWidth = 6; g.stroke();
+      g.fillStyle = '#1c2b4a'; g.textAlign = 'center';
+      g.font = '800 24px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText('U.R.S.S.A.F.', 64, 58);
+      g.font = '700 13px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText('COTISATIONS', 64, 78); g.fillText('DUES', 64, 93);
+      g.fillStyle = '#b3261e'; g.fillRect(28, 64, 72, 3);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      part('badge', new THREE.CircleGeometry(0.06, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), chest, 0.1, 0.24, 0.155).rotation.x = -0.12;
+    }
 
     // Ceinture et nœud, avec deux pans qui flottent
     part('belt', new THREE.CylinderGeometry(0.155, 0.155, 0.045, 20), m.belt, spine, 0, 0.0, 0, 1.12, 1, 0.9);
@@ -145,7 +166,7 @@ export class Fighter {
     for (const s of ['l', 'r'] as const) {
       const sx = s === 'l' ? 1 : -1;
       const arm = g(`${s}Arm`, chest, 0.2 * sx, 0.27);
-      const sleeves = look.gi || look.hood;
+      const sleeves = look.gi || look.hood || look.suit;
       part(sleeves ? 'top' : 'skin', cap(sleeves ? 0.058 : 0.052, 0.17), sleeves ? m.top : m.skin, arm, 0, -0.13, 0);
       const fore = g(`${s}Fore`, arm, 0, -0.28);
       part(sleeves ? 'top' : 'skin', cap(sleeves ? 0.05 : 0.043, 0.16), sleeves ? m.top : m.skin, fore, 0, -0.12, 0);
@@ -163,7 +184,7 @@ export class Fighter {
       const thigh = g(`${s}Thigh`, hips, 0.095 * sx, -0.04);
       part(look.shorts ? 'bottom' : look.gi ? 'bottom' : 'bottom', cap(look.gi ? 0.085 : 0.078, 0.26), m.bottom, thigh, 0, -0.2, 0);
       const shin = g(`${s}Shin`, thigh, 0, -0.43);
-      const covered = look.gi || look.hood; // kimono ou jean
+      const covered = look.gi || look.hood || look.suit; // kimono, jean ou pantalon de costume
       part(covered ? 'bottom' : 'skin', cap(covered ? 0.066 : 0.058, 0.28), covered ? m.bottom : m.skin, shin, 0, -0.2, 0);
       part(look.gi ? 'bottom' : 'skin', new THREE.SphereGeometry(0.06, 10, 8), look.gi ? m.bottom : m.skin, shin, 0, 0, 0); // genou
       const foot = g(`${s}Foot`, shin, 0, -0.42);

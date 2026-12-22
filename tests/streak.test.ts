@@ -1,0 +1,171 @@
+// Série de victoires : récompenses automatiques, durcissement, boss, bombe.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as G from '../src/scripts/smoker-game/game';
+import { seedRandom } from './helpers/random';
+
+beforeEach(() => { seedRandom(9); });
+afterEach(() => { vi.restoreAllMocks(); });
+
+const phase2 = (maxed = true) => {
+  const s = G.createState();
+  for (const u of G.UPGRADES) s.upg[u.id] = true;
+  s.phase2Seen = true; s.money = 1000; s.clock = 12;
+  if (maxed) for (const c of G.COMBAT) s.martial[c.id] = { unlocked: true, level: G.MAX_LEVEL };
+  return s;
+};
+/** Fait venir un voleur et le bat (précision 100 %). */
+const beat = (s: G.State) => { if (!G.spawnThief(s)) return; G.resolveFight(s, 1); };
+
+describe('série', () => {
+  it('chaque victoire allonge la série, une défaite la remet à zéro', () => {
+    const s = phase2();
+    beat(s); beat(s);
+    expect(s.streak).toBe(2);
+    G.spawnThief(s); G.resolveFight(s, 0);
+    expect(s.streak).toBe(0);
+    expect(s.bestStreak).toBe(2);
+  });
+
+  it('laisser filer ou attendre trop longtemps casse aussi la série', () => {
+    const s = phase2();
+    beat(s);
+    G.spawnThief(s); G.letThiefGo(s);
+    expect(s.streak).toBe(0);
+    beat(s);
+    G.spawnThief(s);
+    for (let t = 0; t < G.THIEF_TIME + 0.05; t += 0.02) G.step(s, 0.02);
+    expect(s.streak).toBe(0);
+  });
+
+  it('récompenses automatiques à 3, 5 et 7', () => {
+    const s = phase2();
+    for (let i = 0; i < 3; i++) beat(s);
+    expect(s.tourneeUntil).toBeGreaterThan(s.clock);
+    beat(s); beat(s);
+    expect(s.bodyguard).toBe(true);
+    beat(s); // le garde du corps s'en charge : série +1 sans combat
+    expect(s.bodyguard).toBe(false);
+    expect(s.streak).toBe(6);
+    beat(s);
+    expect(s.billets).toBe(true);
+  });
+
+  it('la tournée générale attire plus de clients', () => {
+    const count = (tournee: boolean) => {
+      seedRandom(3);
+      const s = phase2();
+      s.nextThief = 1e9; // pas de voleur pendant la mesure
+      if (tournee) s.tourneeUntil = s.clock + 10_000;
+      let arrived = 0;
+      for (let t = 0; t < 400; t += 0.02) { const n = s.customers.length; G.step(s, 0.02); if (s.customers.length > n) arrived++; s.customers = []; }
+      return arrived;
+    };
+    expect(count(true)).toBeGreaterThan(count(false) * 1.25);
+  });
+
+  it('la pluie de billets double les récompenses, et s’arrête avec la série', () => {
+    const s = phase2();
+    s.billets = true;
+    G.spawnThief(s); s.thief!.level = 2;
+    expect(G.resolveFight(s, 1).bounty).toBe(280);
+    G.spawnThief(s); G.resolveFight(s, 0);
+    expect(s.billets).toBe(false);
+  });
+
+  it('chaque victoire durcit le voleur suivant, au-delà du niveau 5', () => {
+    const s = phase2();
+    s.thievesBeaten = 30; // voleurs de base au niveau 5
+    s.streak = 6;
+    expect(G.spawnThief(s)!.level).toBe(8);
+  });
+
+  it('la série relève le seuil plancher et la difficulté de la partition', () => {
+    const s = phase2();
+    G.spawnThief(s); s.thief!.level = 1;
+    const easy = G.fightSetup(s);
+    s.streak = 5;
+    const hard = G.fightSetup(s);
+    expect(hard.required).toBeGreaterThanOrEqual(0.6);
+    expect(hard.chartLevel).toBeGreaterThanOrEqual(2);
+    s.streak = 6;
+    expect(G.fightSetup(s).required).toBeGreaterThanOrEqual(0.7);
+    expect(hard.required).toBeGreaterThan(easy.required);
+    expect(hard.chartLevel).toBeGreaterThan(easy.chartLevel);
+  });
+});
+
+describe('boss et bombe', () => {
+  it('les 8e, 9e et 10e adversaires sont des boss, l’U.R.S.S.A.F. en dernier', () => {
+    const s = phase2();
+    s.streak = 7;
+    const b1 = G.spawnThief(s)!;
+    expect(b1.boss).toBe(8);
+    G.resolveFight(s, 1);
+    expect(G.spawnThief(s)!.boss).toBe(9);
+    G.resolveFight(s, 1);
+    const last = G.spawnThief(s)!;
+    expect(last.boss).toBe(10);
+    expect(last.name).toContain('U.R.S.S.A.F.');
+  });
+
+  it('les boss sont durs : partition maximale, 80 à 90 % de précision, combats longs', () => {
+    const s = phase2();
+    for (const b of [8, 9, 10]) {
+      s.streak = b - 1;
+      G.spawnThief(s);
+      const f = G.fightSetup(s);
+      expect(f.chartLevel).toBe(4);
+      expect(f.required).toBeGreaterThanOrEqual(0.8);
+      expect(f.notes).toBeGreaterThanOrEqual(20);
+      s.thief = null;
+    }
+    expect(G.BOSSES[10].required).toBe(0.9);
+  });
+
+  it('un boss battu de justesse ne suffit pas (89 % contre l’U.R.S.S.A.F.)', () => {
+    const s = phase2();
+    s.streak = 9;
+    G.spawnThief(s);
+    expect(G.resolveFight(s, 0.89).won).toBe(false);
+    expect(s.streak).toBe(0);
+    expect(s.nukeReady).toBe(false);
+  });
+
+  it('le garde du corps ne s’attaque pas aux boss', () => {
+    const s = phase2();
+    s.streak = 7; s.bodyguard = true;
+    const t = G.spawnThief(s);
+    expect(t?.boss).toBe(8);
+    expect(s.bodyguard).toBe(true);
+  });
+
+  it('10 victoires d’affilée : la bombe est prête ; la lancer termine la partie', () => {
+    const s = phase2();
+    s.streak = 9;
+    G.spawnThief(s);
+    G.resolveFight(s, 0.95);
+    expect(s.streak).toBe(10);
+    expect(s.nukeReady).toBe(true);
+    expect(G.launchNuke(s)).toBe(true);
+    expect(s.nuked).toBe(true);
+    expect(s.nukeReady).toBe(false);
+    // Plus rien ne bouge après la bombe
+    const clock = s.clock;
+    G.step(s, 1);
+    expect(s.clock).toBe(clock);
+  });
+
+  it('pas de bombe sans série de 10', () => {
+    const s = phase2();
+    expect(G.launchNuke(s)).toBe(false);
+    expect(s.nuked).toBe(false);
+  });
+
+  it('une sauvegarde ancienne démarre sans série', async () => {
+    const { revive } = await import('../src/scripts/smoker-game/save');
+    const old: Record<string, unknown> = { ...G.createState() };
+    for (const k of ['streak', 'bestStreak', 'nukeReady', 'nuked', 'bodyguard', 'billets', 'tourneeUntil']) delete old[k];
+    const s = revive(old)!;
+    expect([s.streak, s.bestStreak, s.nukeReady, s.nuked]).toEqual([0, 0, false, false]);
+  });
+});

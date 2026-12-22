@@ -123,6 +123,13 @@ export interface State {
   nextThief: number;    // heure (horloge de jeu) à partir de laquelle un voleur peut arriver
   thievesBeaten: number;
   thievesLost: number;
+  streak: number;        // victoires d'affilée contre les voleurs
+  bestStreak: number;
+  tourneeUntil: number;  // Tournée générale active jusqu'à cette heure
+  bodyguard: boolean;    // Garde du corps disponible
+  billets: boolean;      // Pluie de billets (jusqu'à la fin de la série)
+  nukeReady: boolean;    // la bombe peut être lancée
+  nuked: boolean;        // la place a été atomisée : partie terminée
   messages: Message[];
   nextId: number;
 }
@@ -135,7 +142,7 @@ export function createState(): State {
     upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
     fridge: { saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 },
     martial: { bjj: { unlocked: false, level: 0 }, muay: { unlocked: false, level: 0 }, mma: { unlocked: false, level: 0 } },
-    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0,
+    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, bodyguard: false, billets: false, nukeReady: false, nuked: false,
     messages: [], nextId: 1,
   };
 }
@@ -348,7 +355,8 @@ export const fightPower = (s: State) => s.martial.bjj.level + s.martial.muay.lev
 /* ---------- Les voleurs (phase 2) ---------- */
 
 export type ThiefTarget = 'cash' | 'stock' | 'grill';
-export interface Thief { id: number; name: string; level: number; target: ThiefTarget; time: number; max: number }
+/** `boss` : 8, 9 ou 10 = les trois derniers adversaires de la série. */
+export interface Thief { id: number; name: string; level: number; target: ThiefTarget; time: number; max: number; boss?: number }
 
 const THIEF_NAMES = [
   'Kévin la Fouine', 'Le Chapardeur de Plérin', 'Dédé Doigts-de-Fée', 'La Mouette', 'Jojo la Saucisse',
@@ -358,17 +366,51 @@ export const TARGET_LABEL: Record<ThiefTarget, string> = { cash: 'la caisse', st
 /** Temps pour réagir (heures de jeu) : 1,5 h ≈ 18 s en ×1. */
 export const THIEF_TIME = 1.5;
 
+/* ---------- Série de victoires (killstreak) ---------- */
+
+/** Les trois boss de fin de série : partition la plus dure, seuil très haut, combat long. */
+export const BOSSES: Record<number, { name: string; subtitle: string; level: number; required: number; notes: number }> = {
+  8: { name: 'Le Parrain du Marché Noir', subtitle: 'Boss 1 sur 3', level: 7, required: 0.8, notes: 20 },
+  9: { name: 'L’Inspecteur des Fraudes', subtitle: 'Boss 2 sur 3', level: 8, required: 0.85, notes: 24 },
+  10: { name: 'L’U.R.S.S.A.F.', subtitle: 'Boss final · Union pour le Recouvrement des Saucisses, Sauces Agricoles et Fumées', level: 10, required: 0.9, notes: 28 },
+};
+export type StreakRewardId = 'tournee' | 'garde' | 'billets' | 'bombe';
+/** Récompenses automatiques, débloquées en atteignant la série indiquée. */
+export const STREAK_REWARDS: { at: number; id: StreakRewardId; name: string; desc: string }[] = [
+  { at: 3, id: 'tournee', name: 'Tournée générale', desc: '+50 % de clients pendant 24 h.' },
+  { at: 5, id: 'garde', name: 'Garde du corps', desc: 'Le prochain voleur (hors boss) est mis KO sans combat.' },
+  { at: 7, id: 'billets', name: 'Pluie de billets', desc: 'Récompenses ×2 jusqu’à la fin de la série.' },
+  { at: 10, id: 'bombe', name: 'Bombe atomique au fumé', desc: 'Atomise la place des fêtes. Fin de la partie.' },
+];
+export const NUKE_STREAK = 10;
+
 /** Délai avant le prochain voleur : 8 à 16 heures de jeu. */
 const scheduleThief = (s: State) => { s.nextThief = s.clock + 8 + Math.random() * 8; };
 
-export function spawnThief(s: State): Thief {
-  const level = Math.max(1, Math.min(5, 1 + Math.floor(Math.random() * 2) + Math.floor(s.thievesBeaten / 3)));
+/** Le prochain adversaire est-il un boss ? (après 7, 8 et 9 victoires d'affilée) */
+export const nextBoss = (s: State) => (s.streak >= 7 && s.streak < NUKE_STREAK ? s.streak + 1 : 0);
+
+export function spawnThief(s: State): Thief | null {
+  const boss = nextBoss(s);
+  const base = Math.max(1, Math.min(5, 1 + Math.floor(Math.random() * 2) + Math.floor(s.thievesBeaten / 3)));
+  // La série durcit les voleurs : +1 niveau toutes les 2 victoires d'affilée, au-delà du niveau 5
+  const level = boss ? BOSSES[boss].level : Math.min(9, base + Math.floor(s.streak / 2));
   const targets: ThiefTarget[] = ['cash'];
   if (s.stock.length) targets.push('stock', 'stock');
   if (s.slots.some(Boolean)) targets.push('grill');
-  const t: Thief = { id: s.nextId++, name: THIEF_NAMES[Math.floor(Math.random() * THIEF_NAMES.length)], level, target: targets[Math.floor(Math.random() * targets.length)], time: THIEF_TIME, max: THIEF_TIME };
+  const t: Thief = {
+    id: s.nextId++, name: boss ? BOSSES[boss].name : THIEF_NAMES[Math.floor(Math.random() * THIEF_NAMES.length)], level,
+    target: boss ? 'cash' : targets[Math.floor(Math.random() * targets.length)], time: THIEF_TIME, max: THIEF_TIME, ...(boss ? { boss } : {}),
+  };
   s.thief = t;
-  say(s, `Un voleur approche : ${t.name} (niv. ${t.level}) vise ${TARGET_LABEL[t.target]} !`, 'bad');
+  // Le garde du corps s'occupe des voleurs ordinaires (les boss lui font peur)
+  if (s.bodyguard && !boss) {
+    s.bodyguard = false;
+    say(s, `Ton garde du corps met ${t.name} KO avant même qu’il approche !`, 'good');
+    win(s, t, false);
+    return null;
+  }
+  say(s, boss ? `BOSS : ${t.name} débarque sur la place !` : `Un voleur approche : ${t.name} (niv. ${t.level}) vise ${TARGET_LABEL[t.target]} !`, 'bad');
   return t;
 }
 
@@ -384,6 +426,13 @@ export function lootOf(s: State, t: Thief): { cash: number; stock: number; grill
   return { cash, stock: 0, grill: 0, label: `${cash} € dans la caisse` };
 }
 
+/** Série perdue : on repart de zéro (la pluie de billets s'arrête). */
+function breakStreak(s: State) {
+  if (s.streak >= 2) say(s, `Série de ${s.streak} victoires perdue !`, 'bad');
+  s.streak = 0;
+  s.billets = false;
+}
+
 function theft(s: State) {
   const t = s.thief!;
   const l = lootOf(s, t);
@@ -393,59 +442,101 @@ function theft(s: State) {
   s.rep = clamp(s.rep - 0.1, 0, 5);
   s.thievesLost += 1;
   say(s, `${t.name} s’enfuit avec ${l.label}.`, 'bad');
+  breakStreak(s);
   s.thief = null;
   scheduleThief(s);
+}
+
+/** Victoire : récompense, série +1, et récompenses de série automatiques. */
+function win(s: State, t: Thief, paid = true): number {
+  const bounty = paid ? (60 + 40 * Math.min(t.level, 7)) * (s.billets ? 2 : 1) : 0;
+  s.money += bounty;
+  s.rep = clamp(s.rep + 0.25, 0, 5);
+  s.thievesBeaten += 1;
+  s.streak += 1;
+  s.bestStreak = Math.max(s.bestStreak, s.streak);
+  if (paid) say(s, `${t.name} est KO ! Récompense${s.billets ? ' doublée' : ''} : +${bounty} €. Série : ${s.streak}.`, 'good');
+  for (const r of STREAK_REWARDS) {
+    if (r.at !== s.streak) continue;
+    if (r.id === 'tournee') s.tourneeUntil = s.clock + 24;
+    if (r.id === 'garde') s.bodyguard = true;
+    if (r.id === 'billets') s.billets = true;
+    if (r.id === 'bombe') s.nukeReady = true;
+    say(s, `Série de ${r.at} : ${r.name} ! ${r.desc}`, 'good');
+  }
+  s.thief = null;
+  scheduleThief(s);
+  return bounty;
 }
 
 /** Laisser filer le voleur (il emporte son butin). */
 export function letThiefGo(s: State) { if (s.thief) theft(s); }
 
-/** Disciplines possibles pour affronter un voleur : celles où l'on est inscrit, sinon la bagarre à mains nues. */
-export function fightOptions(s: State): { id: CombatId; label: string; level: number }[] {
-  const opts = COMBAT.filter((c) => s.martial[c.id].unlocked).map((c) => ({ id: c.id, label: c.name, level: s.martial[c.id].level }));
-  return opts.length ? opts : [{ id: 'muay', label: 'À mains nues', level: 0 }];
+/** Puissance maximale : 5 + 5 + 1,5 × 5. */
+export const MAX_FIGHT_POWER = MAX_LEVEL * 3.5;
+
+/**
+ * Ton niveau effectif de bagarreur, de 0 à 5, tiré de la puissance de combat (toutes disciplines).
+ * Sans aucune inscription : −1 (bagarre à mains nues, plus dure).
+ */
+export function fighterLevel(s: State): number {
+  if (!COMBAT.some((c) => s.martial[c.id].unlocked)) return -1;
+  return (fightPower(s) / MAX_FIGHT_POWER) * MAX_LEVEL;
+}
+
+/** Style du combat (gestes et tenue) : la discipline la mieux maîtrisée, le MMA d'abord à égalité. */
+export function fightStyle(s: State): CombatId {
+  const owned = (['mma', 'muay', 'bjj'] as CombatId[]).filter((id) => s.martial[id].unlocked);
+  if (!owned.length) return 'muay';
+  return owned.reduce((best, id) => (s.martial[id].level > s.martial[best].level ? id : best), owned[0]);
 }
 
 /**
- * Réglage du combat. Plus on est gradé dans la discipline choisie, plus la partition est facile
- * et plus le seuil de victoire est bas. Le MMA, plus complet, compte un niveau de plus.
+ * Réglage du combat, à partir de la puissance de combat. Plus tu es fort par rapport au voleur,
+ * plus la partition est facile et plus le seuil de victoire est bas.
+ * La série durcit tout, même si tu es bien plus fort que le voleur :
+ *   partition au moins niveau 1 dès 3 victoires d'affilée, niveau 2 dès 5 ;
+ *   précision exigée au moins 60 % dès 4 victoires, 70 % dès 6.
+ * Les boss ont leurs propres réglages (les plus durs du jeu).
  */
-export function fightSetup(s: State, id: CombatId) {
+export function fightSetup(s: State) {
   const t = s.thief!;
-  const mine = s.martial[id].unlocked ? s.martial[id].level + (id === 'mma' ? 1 : 0) : -1;
-  const gap = t.level - mine; // positif : le voleur est plus fort que toi
+  if (t.boss) { const b = BOSSES[t.boss]; return { style: fightStyle(s), chartLevel: 4, required: b.required, notes: b.notes }; }
+  const gap = t.level - fighterLevel(s); // positif : le voleur est plus fort que toi
+  const reqFloor = s.streak >= 6 ? 0.7 : s.streak >= 4 ? 0.6 : 0.45;
+  const chartFloor = s.streak >= 5 ? 2 : s.streak >= 3 ? 1 : 0;
   return {
-    chartLevel: clamp(Math.round(1 + gap * 0.75), 0, 4),
-    required: clamp(0.62 + 0.07 * gap, 0.45, 0.92),
-    notes: 6 + 2 * t.level,
+    style: fightStyle(s),
+    chartLevel: clamp(Math.max(Math.round(1 + gap * 0.75), chartFloor), 0, 4),
+    required: clamp(0.62 + 0.07 * gap, reqFloor, 0.92),
+    notes: 6 + 2 * Math.min(t.level, 7),
   };
 }
 
 /** Fin du combat : victoire si la précision atteint le seuil. */
-export function resolveFight(s: State, id: CombatId, accuracy: number): { won: boolean; bounty: number; label: string } {
+export function resolveFight(s: State, accuracy: number): { won: boolean; bounty: number; label: string } {
   const t = s.thief;
   if (!t) return { won: false, bounty: 0, label: '' };
-  const { required } = fightSetup(s, id);
-  const won = accuracy >= required;
-  if (won) {
-    const bounty = 60 + 40 * t.level;
-    s.money += bounty;
-    s.rep = clamp(s.rep + 0.25, 0, 5);
-    s.thievesBeaten += 1;
-    say(s, `${t.name} est KO ! Récompense de la mairie : +${bounty} €.`, 'good');
-    s.thief = null;
-    scheduleThief(s);
-    return { won, bounty, label: '' };
-  }
+  const { required } = fightSetup(s);
+  if (accuracy >= required) return { won: true, bounty: win(s, t), label: '' };
   const label = lootOf(s, t).label;
   theft(s);
-  return { won, bounty: 0, label };
+  return { won: false, bounty: 0, label };
+}
+
+/** La bombe : la partie est terminée (il faudra en recommencer une). */
+export function launchNuke(s: State): boolean {
+  if (!s.nukeReady) return false;
+  s.nukeReady = false;
+  s.nuked = true;
+  s.thief = null;
+  return true;
 }
 
 /* ---------- Simulation ---------- */
 
 export function step(s: State, dh: number) {
-  if (s.over) return;
+  if (s.over || s.nuked) return;
   const prevHour = hourOf(s);
   s.clock += dh;
   const hour = hourOf(s);
@@ -493,7 +584,7 @@ export function step(s: State, dh: number) {
   // Clients
   if (isOpen(s)) {
     const peak = (hour >= 12 && hour < 14) || (hour >= 19 && hour < 21) ? 1.6 : 1;
-    const arrivals = 1.3 * (0.5 + s.rep / 5) * (s.upg.totem ? 1.4 : 1) * peak;
+    const arrivals = 1.3 * (0.5 + s.rep / 5) * (s.upg.totem ? 1.4 : 1) * peak * (s.clock < s.tourneeUntil ? 1.5 : 1);
     if (s.customers.length < 6 && Math.random() < arrivals * dh) {
       const max = s.upg.word ? 4.5 : 3.5;
       s.customers.push({ id: s.nextId++, product: pickProduct(), patience: max, max });

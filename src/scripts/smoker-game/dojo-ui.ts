@@ -1,9 +1,9 @@
 // L'écran du dojo : choix du cours, cours façon jeu de rythme (notes qui approchent, combo, précision),
 // cinématique et résultats. 3D : dojo.ts · règles : dojo-lessons.ts · son : dojo-audio.ts
-import { COMBAT, MAX_LEVEL, PASS_RATIO, TARGET_LABEL, fightOptions, fightPower, fightSetup, finishLesson, lessonCost, levelName, payLesson, resolveFight, type CombatId, type State } from './game';
+import { BOSSES, COMBAT, MAX_FIGHT_POWER, MAX_LEVEL, PASS_RATIO, fighterLevel, fightPower, fightSetup, finishLesson, lessonCost, levelName, payLesson, resolveFight, type CombatId, type State } from './game';
 import { PLAYFIELD, SCORE, accuracy, gradeLetter, judge, keyFromCode, makeChart, type Chart, type Judgement, type Key, type Note } from './dojo-lessons';
 import { DojoAudio } from './dojo-audio';
-import { BELTS } from './dojo';
+import { BELTS, BOSS_LOOKS } from './dojo';
 import type { SmokerScene } from './scene';
 
 export interface DojoHost {
@@ -420,11 +420,12 @@ export function setupDojo(host: DojoHost) {
 
   /* ---------- Combat contre un voleur, sur la place ---------- */
 
-  function startFight(id: CombatId) {
+  function startFight() {
     const s = host.state();
     const t = s.thief;
     if (!t || live) return;
-    const setup = fightSetup(s, id);
+    const setup = fightSetup(s);
+    const id = setup.style;
     const chart = makeChart(id, setup.chartLevel, Math.random, setup.notes);
     open = true; fighting = true;
     $('[data-dojo-title]').textContent = 'Bagarre sur la place';
@@ -438,7 +439,7 @@ export function setupDojo(host: DojoHost) {
     teleport(() => {
       host.scene.setMode('brawl');
       const d = dojo3d();
-      d.setOpponent('thief');
+      d.setOpponent('thief', t.boss ? BOSS_LOOKS[t.boss] : null);
       d.setDiscipline(id, s.martial[id].unlocked ? s.martial[id].level : 0);
       d.onSfx = (k) => audio.sfx(k);
       d.onFlash = () => { hud.flash.classList.remove('is-on'); void hud.flash.offsetWidth; hud.flash.classList.add('is-on'); };
@@ -447,8 +448,10 @@ export function setupDojo(host: DojoHost) {
       box.hidden = false;
       menu.hidden = true; result.hidden = true; lesson.hidden = false;
       box.classList.add('is-lesson');
-      const style = fightOptions(s).find((o) => o.id === id)?.label ?? 'Bagarre';
-      hud.title.innerHTML = `<span>Bagarre ! · ${style}</span><strong>${t.name}</strong><em>Niveau ${t.level} · il faut ${Math.round(setup.required * 100)} % de précision pour le mettre KO</em>`;
+      const power = fighterLevel(s) < 0 ? 'à mains nues' : `puissance ${String(fightPower(s)).replace('.', ',')} / ${String(MAX_FIGHT_POWER).replace(".", ",")}`;
+      hud.title.innerHTML = t.boss
+        ? `<span class="is-boss">${BOSSES[t.boss].subtitle}</span><strong>${t.name}</strong><em>Série de ${s.streak} · il faut ${Math.round(setup.required * 100)} % de précision · ${power}</em>`
+        : `<span>Bagarre ! · ${power}</span><strong>${t.name}</strong><em>Niveau ${t.level}${s.streak ? ` · série de ${s.streak}` : ''} · il faut ${Math.round(setup.required * 100)} % de précision pour le mettre KO</em>`;
       hud.title.classList.remove('is-on'); void hud.title.offsetWidth; hud.title.classList.add('is-on');
       hud.move.textContent = '';
       resize();
@@ -461,7 +464,7 @@ export function setupDojo(host: DojoHost) {
 
   function endFight(L: Live, abandoned: boolean, acc: number, grade: string) {
     const s = host.state();
-    const { won, bounty, label } = resolveFight(s, L.id, abandoned ? 0 : acc);
+    const { won, bounty, label } = resolveFight(s, abandoned ? 0 : acc);
     dojo3d().endLesson(won, false);
     setTimeout(() => {
       lesson.hidden = true; result.hidden = false;
@@ -471,6 +474,7 @@ export function setupDojo(host: DojoHost) {
           <p class="eyebrow">${L.fight!.thief} · ${(acc * 100).toFixed(2).replace('.', ',')} % (il fallait ${Math.round(L.fight!.required * 100)} %)</p>
           <h3>${won ? 'KO ! Le voleur est à terre' : abandoned ? 'Tu as lâché l’affaire' : 'Il s’échappe…'}</h3>
           <p>${won ? `La mairie te verse une récompense de <strong>${bounty} €</strong>. Ta réputation grimpe : le roi du barbecue protège son stand.` : `Il file avec ${label}. Entraîne-toi au dojo pour le prochain.`}</p>
+          <p class="res-streak">${won ? `🔥 Série : <strong>${s.streak}</strong> victoire${s.streak > 1 ? 's' : ''} d’affilée${s.nukeReady ? ' · <strong>☢ La bombe est prête !</strong>' : ''}` : 'Série remise à zéro.'}</p>
           <div class="game-actions"><button type="button" class="btn btn-primary" data-dojo-exit>Retour au fumoir</button></div>
         </div>`;
     }, abandoned ? 300 : 2200);

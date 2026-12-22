@@ -198,12 +198,13 @@ export const SECTIONS: Section[] = [
       })),
       edit('Le voleur a 2 s pour agir', (s) => { if (s.thief) s.thief.time = 0.15; }),
       edit('Chasser le voleur (sans combat)', (s) => { s.thief = null; }),
-      act('Affronter (meilleure discipline)', (api) => {
-        const s = api.state;
-        if (!s.thief) return 'Aucun voleur';
-        api.dojo.fight([...G.fightOptions(s)].sort((a, b) => b.level - a.level)[0].id);
-      }),
+      act('Bagarre !', (api) => { if (!api.state.thief) return 'Aucun voleur'; api.dojo.fight(); }),
       { kind: 'number', label: 'Voleurs battus', min: 0, step: 1, get: (s) => s.thievesBeaten, set: (s, v) => { s.thievesBeaten = Math.max(0, Math.round(v)); } },
+      { kind: 'number', label: 'Série de victoires', min: 0, max: 10, step: 1, get: (s) => s.streak, set: (s, v) => { s.streak = Math.max(0, Math.min(10, Math.round(v))); s.bestStreak = Math.max(s.bestStreak, s.streak); } },
+      edit('Série à 7 (boss 1 au prochain)', (s) => { unlockAll(s, true); s.phase2Seen = true; s.streak = 7; s.bestStreak = Math.max(s.bestStreak, 7); s.thief = null; s.nextThief = s.clock + 0.05; }),
+      edit('Série à 9 (U.R.S.S.A.F. au prochain)', (s) => { unlockAll(s, true); s.phase2Seen = true; s.streak = 9; s.bestStreak = Math.max(s.bestStreak, 9); s.thief = null; s.nextThief = s.clock + 0.05; }),
+      edit('Bombe prête', (s) => { unlockAll(s, true); s.phase2Seen = true; s.nukeReady = true; s.streak = 10; s.bestStreak = 10; }),
+      edit('Garde du corps disponible', (s) => { s.bodyguard = true; }),
     ],
   },
   {

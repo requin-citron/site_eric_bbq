@@ -8,6 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FeteSquare, makeFigure } from './decor';
 import { Dojo } from './dojo';
 import { Cloud, type Particle } from './particles';
+import { Nuke } from './nuke';
 import { PRODUCTS, ZONE, isOpen, slotCount, statusOf, type ProductId, type State } from './game';
 
 export type Pick =
@@ -82,7 +83,8 @@ export class SmokerScene {
   private renderPass: RenderPass;
   /** Le dojo (créé à la première visite). */
   dojo: Dojo | null = null;
-  mode: 'square' | 'dojo' | 'brawl' = 'square';
+  mode: 'square' | 'dojo' | 'brawl' | 'nuke' = 'square';
+  private nuke: Nuke | null = null;
   /** Arène de combat installée sur la place, devant le fumoir (créée au premier voleur affronté). */
   brawl: Dojo | null = null;
   private thiefFig: THREE.Group | null = null;
@@ -191,6 +193,7 @@ export class SmokerScene {
     this.camera.updateProjectionMatrix();
     this.dojo?.resize(w / h);
     this.brawl?.resize(w / h);
+    this.nuke?.resize(w / h);
   }
 
   private pick(e: PointerEvent) {
@@ -217,6 +220,7 @@ export class SmokerScene {
     const inner = new THREE.MeshStandardMaterial({ color: 0x090807, roughness: 0.9, side: THREE.DoubleSide });
     const grateMat = new THREE.MeshStandardMaterial({ color: 0x55504a, metalness: 0.8, roughness: 0.4 });
     const smoker = new THREE.Group();
+    smoker.userData.nukeProof = true; // le fumoir survit à tout
     smoker.position.y = CY;
     this.scene.add(smoker);
     const lidLabel = 'Couvercle : ouvrir / fermer';
@@ -453,6 +457,7 @@ export class SmokerScene {
       g.rotation.y = sp.rot;
       g.visible = false;
       g.traverse((o) => { o.userData.label = sp.label; o.userData.pick = { action: 'none' }; });
+      g.userData.flingable = true;
       this.scene.add(g);
       this.staff.push({ id: sp.id, g, baseRot: sp.rot });
     });
@@ -547,6 +552,7 @@ export class SmokerScene {
     g.add(bubble);
     g.position.copy(ARRIVE);
     tag(g, { action: 'customer', id }, `Client : veut ${PRODUCTS[product].name.toLowerCase()} (cliquer pour servir)`);
+    g.userData.flingable = true;
     this.scene.add(g);
     return { group: g, target: ARRIVE.clone(), leaving: false, bubble, phase: Math.random() * 6 };
   }
@@ -632,6 +638,19 @@ export class SmokerScene {
     this.onHover(null, 0, 0);
   }
 
+  /** La bombe : cinématique de fin, puis `onEnd` (écran de fin de partie). */
+  launchNuke(onFlash: () => void, onEnd: () => void) {
+    if (this.nuke) return;
+    this.setMode('square');
+    this.nuke = new Nuke(this.scene, new THREE.Vector3(0.6, 0, -1), onFlash, onEnd);
+    const { clientWidth: w, clientHeight: h } = this.container;
+    if (w && h) this.nuke.resize(w / h);
+    this.mode = 'nuke';
+    this.controls.enabled = false;
+    this.renderPass.camera = this.nuke.camera;
+    this.onHover(null, 0, 0);
+  }
+
   /** Le voleur sur la place : capuche sombre, bulle rouge, il file vers sa cible. */
   private updateThief(s: State, dt: number, t: number) {
     const th = s.thief;
@@ -694,6 +713,12 @@ export class SmokerScene {
       return;
     }
     if (this.mode === 'brawl' && this.brawl) this.brawl.update(dt);
+    if (this.mode === 'nuke' && this.nuke) {
+      // Pendant la bombe, plus rien ne bouge sur la place : on joue la cinématique et on rend
+      this.nuke.update(dt);
+      this.composer.render();
+      return;
+    }
     this.updateThief(s, dt, t);
     // La fête : le manège tourne et la foule est là tant que le stand est ouvert.
     this.totem.visible = s.upg.totem;

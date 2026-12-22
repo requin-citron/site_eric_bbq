@@ -94,48 +94,60 @@ describe('vol', () => {
 });
 
 describe('combat', () => {
-  it('on peut se battre à mains nues si on n’est inscrit nulle part', () => {
+  it('à mains nues si on n’est inscrit nulle part, sinon niveau tiré de la puissance de combat', () => {
     const s = phase2();
-    expect(G.fightOptions(s)).toEqual([{ id: 'muay', label: 'À mains nues', level: 0 }]);
-    s.martial.bjj = { unlocked: true, level: 2 };
-    expect(G.fightOptions(s).map((o) => o.id)).toEqual(['bjj']);
+    expect(G.fighterLevel(s)).toBe(-1);
+    expect(G.fightStyle(s)).toBe('muay');
+    s.martial.bjj = { unlocked: true, level: 0 };
+    expect(G.fighterLevel(s)).toBe(0);
+    for (const c of G.COMBAT) s.martial[c.id] = { unlocked: true, level: G.MAX_LEVEL };
+    expect(G.fightPower(s)).toBe(G.MAX_FIGHT_POWER);
+    expect(G.fighterLevel(s)).toBe(5);
   });
 
-  it('plus tu es gradé, plus le combat est facile (partition et seuil)', () => {
+  it('le style du combat est la discipline la mieux maîtrisée (le MMA à égalité)', () => {
+    const s = phase2();
+    s.martial.bjj = { unlocked: true, level: 4 };
+    s.martial.muay = { unlocked: true, level: 2 };
+    expect(G.fightStyle(s)).toBe('bjj');
+    s.martial.mma = { unlocked: true, level: 4 };
+    expect(G.fightStyle(s)).toBe('mma');
+  });
+
+  it('plus ta puissance de combat est grande, plus le combat est facile (partition et seuil)', () => {
     const s = phase2();
     G.spawnThief(s); s.thief!.level = 3;
     s.martial.muay = { unlocked: true, level: 0 };
-    const weak = G.fightSetup(s, 'muay');
-    s.martial.muay.level = 5;
-    const strong = G.fightSetup(s, 'muay');
+    const weak = G.fightSetup(s);
+    s.martial.muay.level = 5; s.martial.bjj = { unlocked: true, level: 5 };
+    const strong = G.fightSetup(s);
     expect(strong.chartLevel).toBeLessThan(weak.chartLevel);
     expect(strong.required).toBeLessThan(weak.required);
-    // À mains nues, c'est encore plus dur que débutant inscrit
-    s.martial.muay = { unlocked: false, level: 0 };
-    expect(G.fightSetup(s, 'muay').required).toBeGreaterThan(weak.required);
+    // À mains nues, c'est encore plus dur qu'un débutant inscrit
+    for (const c of G.COMBAT) s.martial[c.id] = { unlocked: false, level: 0 };
+    expect(G.fightSetup(s).required).toBeGreaterThan(weak.required);
   });
 
-  it('le MMA compte un niveau de plus', () => {
-    const s = phase2();
-    G.spawnThief(s); s.thief!.level = 3;
-    s.martial.muay = { unlocked: true, level: 2 };
-    s.martial.mma = { unlocked: true, level: 2 };
-    expect(G.fightSetup(s, 'mma').required).toBeLessThan(G.fightSetup(s, 'muay').required);
+  it('un niveau de MMA vaut plus qu’un niveau dans une autre discipline', () => {
+    const base = () => { const s = phase2(); G.spawnThief(s); s.thief!.level = 4; for (const c of G.COMBAT) s.martial[c.id] = { unlocked: true, level: 2 }; return s; };
+    const a = base(); a.martial.muay.level = 3;
+    const b2 = base(); b2.martial.mma.level = 3;
+    expect(G.fightSetup(b2).required).toBeLessThan(G.fightSetup(a).required);
   });
 
   it('un voleur plus fort donne un combat plus long', () => {
     const s = phase2();
     G.spawnThief(s); s.thief!.level = 1;
-    const a = G.fightSetup(s, 'muay').notes;
+    const a = G.fightSetup(s).notes;
     s.thief!.level = 5;
-    expect(G.fightSetup(s, 'muay').notes).toBeGreaterThan(a);
+    expect(G.fightSetup(s).notes).toBeGreaterThan(a);
   });
 
   it('victoire : KO, récompense, réputation, voleur suivant programmé', () => {
     const s = phase2();
     G.spawnThief(s); s.thief!.level = 2;
     const money = s.money, rep = s.rep;
-    const r = G.resolveFight(s, 'muay', 1);
+    const r = G.resolveFight(s, 1);
     expect(r.won).toBe(true);
     expect(r.bounty).toBe(140);
     expect(s.money).toBe(money + 140);
@@ -147,7 +159,7 @@ describe('combat', () => {
   it('défaite : il s’enfuit avec le butin', () => {
     const s = phase2();
     G.spawnThief(s); s.thief!.target = 'cash'; s.thief!.level = 4;
-    const r = G.resolveFight(s, 'muay', 0.2);
+    const r = G.resolveFight(s, 0.2);
     expect(r.won).toBe(false);
     expect(s.money).toBeLessThan(1000);
     expect(s.thievesLost).toBe(1);
@@ -157,9 +169,10 @@ describe('combat', () => {
   it('les seuils restent jouables (entre 45 et 92 %)', () => {
     const s = phase2();
     G.spawnThief(s);
-    for (let lvl = 1; lvl <= 5; lvl++) for (const L of [0, 5]) {
-      s.thief!.level = lvl; s.martial.muay = { unlocked: true, level: L };
-      const { required, chartLevel } = G.fightSetup(s, 'muay');
+    for (let lvl = 1; lvl <= 5; lvl++) for (const L of [-1, 0, 2, 5]) {
+      s.thief!.level = lvl;
+      for (const c of G.COMBAT) s.martial[c.id] = { unlocked: L >= 0, level: Math.max(0, L) };
+      const { required, chartLevel } = G.fightSetup(s);
       expect(required).toBeGreaterThanOrEqual(0.45); expect(required).toBeLessThanOrEqual(0.92);
       expect(chartLevel).toBeGreaterThanOrEqual(0); expect(chartLevel).toBeLessThanOrEqual(4);
     }

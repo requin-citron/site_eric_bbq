@@ -12,6 +12,7 @@ const { saveKey } = Astro.props;
       <div class="game-time"><strong data-f="day"></strong> <span data-f="clock"></span> <span class="game-open" data-f="open"></span></div>
       <div class="game-money" data-f="money"></div>
       <div class="game-rep" data-f="rep"></div>
+      <div class="game-streak" data-f="streak" hidden></div>
         <div class="game-speed" role="group" aria-label="Vitesse du temps">
         <button type="button" data-act="speed" data-arg="0" aria-pressed="true" title="Pause (espace)">❚❚</button>
         <button type="button" data-act="speed" data-arg="1" aria-pressed="false" title="Vitesse ×1 (1)">▶</button>
@@ -109,6 +110,18 @@ const { saveKey } = Astro.props;
       </div>
     </div>
 
+    <div class="nuke-flash" data-nuke-flash aria-hidden="true"></div>
+    <div class="game-overlay nuke-end" data-nuke-end hidden>
+      <div class="game-card nuke-card">
+        <p class="eyebrow">Fin de partie</p>
+        <h2>La place des fêtes n’est plus</h2>
+        <p>Dix voleurs mis KO d’affilée, et pour finir l’U.R.S.S.A.F. elle-même. Tu as lâché la bombe atomique au fumé : il ne reste rien. Rien, sauf le fumoir d’Éric, noirci mais debout, qui fume encore tranquillement. Low &amp; slow, jusqu’au bout.</p>
+        <ul class="nuke-stats" data-f="nukeStats"></ul>
+        <p class="phase2-note">⚠ Parodie, bien sûr : aucune administration n’a été blessée pendant la cuisson.</p>
+        <div class="game-actions"><button type="button" class="btn btn-primary" data-act="nuke-new-game">Nouvelle partie</button></div>
+      </div>
+    </div>
+
     <div class="game-overlay" data-nogl hidden>
       <div class="game-card"><h2>WebGL indisponible</h2><p>Ce navigateur ne peut pas afficher la 3D. Essaie avec un navigateur récent.</p></div>
     </div>
@@ -120,6 +133,7 @@ const { saveKey } = Astro.props;
       <div class="gp-row">
         <button type="button" class="btn btn-primary" data-act="open" data-arg="shop">Acheter <kbd>A</kbd></button>
         <button type="button" class="btn btn-ghost" data-act="open" data-arg="tree">Améliorations <span class="gp-count" data-f="treeCount"></span> <kbd>U</kbd></button>
+        <button type="button" class="btn btn-primary gp-nuke" data-act="nuke" data-f="nukeBtn" hidden>☢ Lancer la bombe</button>
         <button type="button" class="btn btn-ghost gp-dojo" data-act="open-dojo" data-f="dojoBtn" hidden>🥋 Dojo <kbd>D</kbd></button>
       </div>
     </section>
@@ -172,9 +186,11 @@ const { saveKey } = Astro.props;
     <div class="tree-tabs" role="tablist">
       <button type="button" role="tab" data-tree-tab="base" aria-selected="true">Le fumoir</button>
       <button type="button" role="tab" data-tree-tab="combat" aria-selected="false" data-f="combatTab">Voie du combattant</button>
+      <button type="button" role="tab" data-tree-tab="streak" aria-selected="false">Série de victoires</button>
     </div>
     <div class="gd-body tree" data-tree></div>
     <div class="gd-body" data-tree-combat hidden></div>
+    <div class="gd-body" data-tree-streak hidden></div>
     <p class="gd-foot">Chaque branche se débloque de haut en bas. Jeu en pause pendant ce menu.</p>
   </dialog>
 

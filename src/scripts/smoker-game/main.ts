@@ -7,7 +7,7 @@ import {
 } from './game';
 import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
-import { COMBAT, TARGET_LABEL, buyCombat, combatState, fightOptions, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
+import { BOSSES, COMBAT, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
 export type GameApi = ReturnType<typeof start>;
@@ -56,7 +56,7 @@ function start(root: HTMLElement) {
     refresh: () => refresh(true),
     save: () => save(s, history, saveKey),
   });
-  let treeTab: 'base' | 'combat' = 'base';
+  let treeTab: 'base' | 'combat' | 'streak' = 'base';
 
   /* ---------- Actions ---------- */
 
@@ -66,7 +66,7 @@ function start(root: HTMLElement) {
     else if (p.action === 'lid') toggleLid(s);
     else if (p.action === 'meat') pullMeat(s, p.slot);
     else if (p.action === 'customer') serve(s, p.id);
-    else if (p.action === 'thief' && s.thief) dojo.fight(bestFight());
+    else if (p.action === 'thief' && s.thief) dojo.fight();
     refresh(true);
   }
 
@@ -90,12 +90,21 @@ function start(root: HTMLElement) {
       case 'upgrade': buyUpgrade(s, arg as UpgradeId); break;
       case 'combat': buyCombat(s, arg as CombatId); break;
       case 'open-dojo': if (inPhase2(s)) dojo.open(); break;
-      case 'fight': if (s.thief) dojo.fight(arg as CombatId); break;
+      case 'fight': if (s.thief) dojo.fight(); break;
       case 'let-go': letThiefGo(s); break;
       case 'open': openDialog(arg); break;
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
       case 'start': $('[data-intro]').hidden = true; setSpeed(1); break;
+      case 'nuke':
+        if (!s.nukeReady) break;
+        if (!confirm('Lancer la bombe atomique au fumé ? La partie sera terminée (nouvelle partie obligatoire).')) break;
+        doNuke();
+        break;
+      case 'nuke-new-game':
+        newGame();
+        location.reload(); // la place a été atomisée : on recharge une scène toute neuve
+        break;
       case 'phase2':
         s.phase2Seen = true;
         $('[data-phase2]').hidden = true;
@@ -112,8 +121,8 @@ function start(root: HTMLElement) {
   });
 
   root.querySelectorAll<HTMLElement>('[data-tree-tab]').forEach((b) => b.addEventListener('click', () => {
-    treeTab = b.dataset.treeTab as 'base' | 'combat';
-    for (const k of ['tree', 'ctree']) delete keys[k];
+    treeTab = b.dataset.treeTab as typeof treeTab;
+    for (const k of ['tree', 'ctree', 'streakTree']) delete keys[k];
     refresh(true);
   }));
 
@@ -122,7 +131,7 @@ function start(root: HTMLElement) {
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!$('[data-intro]').hidden || !$('[data-over]').hidden || !$('[data-phase2]').hidden) return;
+    if (!$('[data-intro]').hidden || !$('[data-over]').hidden || !$('[data-phase2]').hidden || !$('[data-nuke-end]').hidden || scene.mode === 'nuke') return;
     const k = e.key.toLowerCase();
     if (root.querySelector('dialog[open]') || dojo.isOpen()) return;
     if (k === 'a') { openDialog('shop'); return; }
@@ -334,17 +343,27 @@ function start(root: HTMLElement) {
     // Voleur en approche : carte d'alerte au-dessus de la scène
     const th = s.thief;
     const alertBox = $('[data-thief]');
-    alertBox.hidden = !th || dojo.isOpen();
+    alertBox.hidden = !th || dojo.isOpen() || scene.mode === 'nuke';
+    alertBox.classList.toggle('is-boss', !!th?.boss);
+    // Série de victoires (phase 2)
+    field('streak').hidden = !inPhase2(s);
+    if (inPhase2(s)) {
+      const next = STREAK_REWARDS.find((r) => r.at > s.streak);
+      set(field('streak'), `🔥 ${s.streak}${next ? ` / ${next.at}` : ''}`);
+      field('streak').title = `Série de victoires : ${s.streak} (record ${s.bestStreak})${next ? `. Prochaine récompense à ${next.at} : ${next.name}` : ''}`;
+    }
+    field('nukeBtn').hidden = !s.nukeReady || s.nuked;
     if (th) {
       set(field('thiefName'), th.name);
-      set(field('thiefLevel'), `niveau ${th.level}`);
+      set(field('thiefLevel'), th.boss ? BOSSES[th.boss].subtitle.split(' · ')[0] : `niveau ${th.level}${s.streak ? ` · série ${s.streak}` : ''}`);
       set(field('thiefText'), `Il vise ${TARGET_LABEL[th.target]} et partirait avec ${lootOf(s, th).label}.`);
       const left = th.time / th.max;
       field('thiefTime').style.width = `${left * 100}%`;
       field('thiefTime').classList.toggle('is-low', left < 0.35);
-      const opts = fightOptions(s);
-      rebuild('thief', `${th.id}|${opts.map((o) => o.id + o.level).join(',')}`, $('[data-thief-actions]'), () =>
-        opts.map((o) => `<button type="button" class="btn btn-primary btn-sm" data-act="fight" data-arg="${o.id}">Affronter · ${o.label}${o.label === 'À mains nues' ? '' : ` (niv. ${o.level})`}</button>`).join('') +
+      const power = fightPower(s);
+      const bare = fighterLevel(s) < 0;
+      rebuild('thief', `${th.id}|${power}|${bare}`, $('[data-thief-actions]'), () =>
+        `<button type="button" class="btn btn-primary btn-sm" data-act="fight">Bagarre ! <small>${bare ? 'à mains nues' : `puissance ${String(power).replace('.', ',')} / ${String(MAX_FIGHT_POWER).replace(".", ",")}`}</small></button>` +
         '<button type="button" class="btn btn-ghost btn-sm" data-act="let-go">Laisser filer</button>');
     }
     // Entrée en phase 2 : un écran, une seule fois par partie
@@ -383,9 +402,28 @@ function start(root: HTMLElement) {
     const maxed = treeMaxed(s);
     // La voie du combattant (phase 2) reste invisible tant que le premier arbre n'est pas complet
     field('combatTab').closest<HTMLElement>('.tree-tabs')!.hidden = !inPhase2(s);
-    if (!inPhase2(s) && treeTab === 'combat') treeTab = 'base';
+    if (!inPhase2(s) && treeTab !== 'base') treeTab = 'base';
     tree.hidden = treeTab !== 'base';
     ctree.hidden = treeTab !== 'combat';
+    const stree = $('[data-tree-streak]');
+    stree.hidden = treeTab !== 'streak';
+    if (stree.closest('dialog')!.open && treeTab === 'streak') {
+      const boss = nextBoss(s);
+      rebuild('streakTree', `${s.streak}|${s.bestStreak}|${s.nukeReady}|${s.bodyguard}|${s.billets}|${s.clock < s.tourneeUntil}`, stree, () => `
+        <p class="ctree-intro">Récompenses automatiques à chaque palier de victoires <strong>d’affilée</strong> contre les voleurs. Une défaite, un voleur laissé filer ou un temps écoulé, et la série retombe à zéro. Chaque victoire rend le voleur suivant plus coriace, et les trois derniers sont des boss.</p>
+        <p class="streak-now">🔥 Série actuelle : <strong>${s.streak}</strong> · record : <strong>${s.bestStreak}</strong>${boss ? ` · prochain adversaire : <strong class="is-boss">${BOSSES[boss].name}</strong>` : ''}</p>
+        <ol class="streak-track">${STREAK_REWARDS.map((r) => {
+          const got = s.streak >= r.at || (r.id === 'bombe' && s.nukeReady);
+          const active = (r.id === 'tournee' && s.clock < s.tourneeUntil) || (r.id === 'garde' && s.bodyguard) || (r.id === 'billets' && s.billets) || (r.id === 'bombe' && s.nukeReady);
+          return `<li class="tree-node" data-state="${got ? 'owned' : 'locked'}">
+            <span class="tree-tier" aria-hidden="true">${r.id === 'bombe' ? '☢' : r.at}</span>
+            <div class="tree-body"><strong>${r.name}</strong><p>${r.desc}</p>
+            <span class="tree-state">${active ? 'Actif' : got ? 'Obtenu' : `${r.at} victoires d’affilée`}</span>
+            ${r.id === 'bombe' && s.nukeReady ? '<button type="button" class="btn btn-primary btn-sm" data-act="nuke">☢ Lancer la bombe</button>' : ''}
+            </div></li>`;
+        }).join('')}</ol>
+        <p class="ctree-intro">Les boss : ${[8, 9, 10].map((b) => `<strong>${BOSSES[b].name}</strong> (${b}ᵉ victoire, ${Math.round(BOSSES[b].required * 100)} % de précision)`).join(', ')}.</p>`);
+    }
     root.querySelectorAll<HTMLElement>('[data-tree-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.treeTab === treeTab)));
     if (ctree.closest('dialog')!.open && treeTab === 'combat') {
       const node = (id: CombatId) => {
@@ -432,14 +470,9 @@ function start(root: HTMLElement) {
     }
   }
 
-  /** La discipline la mieux maîtrisée (pour un clic direct sur le voleur). */
-  function bestFight(): CombatId {
-    return [...fightOptions(s)].sort((a, b) => b.level + (b.id === 'mma' ? 1 : 0) - a.level - (a.id === 'mma' ? 1 : 0))[0].id;
-  }
-
   /** Le conseil du moment, pour savoir quoi faire ensuite. */
   function coach(): string {
-    if (s.thief) return `Un voleur vise ${TARGET_LABEL[s.thief.target]} ! Affronte-le avant qu’il file (clic sur lui ou bouton « Affronter »).`;
+    if (s.thief) return `Un voleur vise ${TARGET_LABEL[s.thief.target]} ! Affronte-le avant qu’il file (clic sur lui ou bouton « Bagarre ! »).`;
     const ready = s.slots.find((m) => m && statusOf(m) === 'ready');
     const servable = s.customers.find((c) => canServe(s, c));
     const hasFridge = PRODUCT_IDS.some((id) => s.fridge[id] > 0);
@@ -525,6 +558,39 @@ function start(root: HTMLElement) {
     syncQualityUi();
   }));
   syncQualityUi();
+
+  /* ---------- La bombe ---------- */
+
+  function showNukeEnd() {
+    const h = Math.floor(s.playSeconds / 3600), m = Math.floor((s.playSeconds % 3600) / 60);
+    field('nukeStats').innerHTML = [
+      ['Jours tenus', String(dayOf(s))],
+      ['Chiffre d’affaires', euro(s.totalEarned)],
+      ['Clients servis', String(s.served)],
+      ['Voleurs mis KO', String(s.thievesBeaten)],
+      ['Meilleure série', String(s.bestStreak)],
+      ['Temps de jeu', h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`],
+    ].map(([k, v]) => `<li><span>${k}</span><strong>${v}</strong></li>`).join('');
+    $('[data-nuke-end]').hidden = false;
+    root.classList.add('is-nuke'); // le panneau est verrouillé : seule « Nouvelle partie » reste possible
+    setSpeed(0);
+  }
+
+  function doNuke() {
+    root.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+    if (!launchNuke(s)) return;
+    setSpeed(0);
+    save(s, history, saveKey);
+    root.classList.add('is-nuke');
+    const flash = $('[data-nuke-flash]');
+    scene.launchNuke(
+      () => { flash.classList.remove('is-on'); void flash.offsetWidth; flash.classList.add('is-on'); },
+      () => showNukeEnd(),
+    );
+  }
+
+  // Une partie atomisée ne peut que recommencer
+  if (s.nuked) { $('[data-intro]').hidden = true; showNukeEnd(); }
 
   let prev = performance.now();
   function frame(now: number) {

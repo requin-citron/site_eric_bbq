@@ -25,6 +25,12 @@ const LOOKS: Record<CombatId, { player: Look; partner: Look }> = {
 };
 /** Le voleur : sweat à capuche, jean, bandana. */
 export const THIEF_LOOK: Look = { skin: 0xb98a68, top: 0x23252b, bottom: 0x2e3a52, belt: 0x23252b, glove: 0xb98a68, hair: 0x1a1a1a, gi: false, gloves: false, mongkol: false, shorts: false, hood: true };
+/** Les boss de fin de série. */
+export const BOSS_LOOKS: Record<number, Look> = {
+  8: { skin: 0xc9a07e, top: 0x141414, bottom: 0x141414, belt: 0x141414, glove: 0xc9a07e, hair: 0x2a2a2a, gi: false, gloves: false, mongkol: false, shorts: false, suit: true, tie: 0x8c1d18 },
+  9: { skin: 0xd2ab8a, top: 0x8a7a5c, bottom: 0x4a4338, belt: 0x4a4338, glove: 0xd2ab8a, hair: 0x6b5a45, gi: false, gloves: false, mongkol: false, shorts: false, suit: true, tie: 0x2c4f7a },
+  10: { skin: 0xd8b494, top: 0x1c2b4a, bottom: 0x1c2b4a, belt: 0x1c2b4a, glove: 0xd8b494, hair: 0x3a3a3a, gi: false, gloves: false, mongkol: false, shorts: false, suit: true, tie: 0x1f5fbf, badge: 'urssaf' },
+};
 const SENSEI: Look = { skin: 0xd2a684, top: 0x141414, bottom: 0x141414, belt: 0xb3261e, glove: 0xd2a684, hair: 0xdedede, gi: true, gloves: false, mongkol: false, shorts: false };
 
 function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
@@ -63,6 +69,7 @@ export class Dojo {
   private o: THREE.Vector3;
   private room: boolean;
   private opponent: 'partner' | 'thief' = 'partner';
+  private opponentLook: Look | null = null;
   player: Fighter;
   partner: Fighter;
   private sensei: Fighter | null = null;
@@ -143,7 +150,7 @@ export class Dojo {
   }
 
   /** Adversaire : le partenaire d'entraînement, ou un voleur. */
-  setOpponent(kind: 'partner' | 'thief') { this.opponent = kind; }
+  setOpponent(kind: 'partner' | 'thief', look: Look | null = null) { this.opponent = kind; this.opponentLook = look; }
 
   /* ---------- La salle ---------- */
 
@@ -317,7 +324,7 @@ export class Dojo {
     this.root.remove(this.player.root, this.partner.root);
     this.player.dispose(); this.partner.dispose();
     this.player = make({ ...L.player, belt: id === 'bjj' ? BELTS[level] : L.player.belt }, -0.85, Math.PI / 2);
-    this.partner = make(this.opponent === 'thief' ? THIEF_LOOK : L.partner, 0.85, -Math.PI / 2);
+    this.partner = make(this.opponent === 'thief' ? this.opponentLook ?? THIEF_LOOK : L.partner, 0.85, -Math.PI / 2);
     this.root.add(this.player.root, this.partner.root);
     this.player.onEvent = (ev) => this.onPlayerEvent(ev);
     this.partner.onEvent = (ev) => this.onPartnerEvent(ev);

@@ -8,14 +8,23 @@ import {
 import { SmokerScene, type Pick } from './scene';
 import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
+export type GameApi = ReturnType<typeof start>;
+
 const root = document.querySelector<HTMLElement>('[data-game]');
-if (root) start(root);
+if (root) {
+  const api = start(root);
+  if (api) {
+    (root as HTMLElement & { game?: GameApi }).game = api;
+    root.dispatchEvent(new CustomEvent('game:ready', { detail: api }));
+  }
+}
 
 function start(root: HTMLElement) {
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const field = (name: string) => root.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
   // Par défaut on reprend la partie sauvegardée (si elle n'est pas finie).
-  const saved = load();
+  const saveKey = root.dataset.saveKey || undefined; // la page /dev/ a sa propre sauvegarde
+  const saved = load(saveKey);
   let history: Snapshot[] = saved?.history ?? [];
   let s: State = saved && !saved.current.over ? saved.current : createState();
   let snapSlot = Math.floor(s.clock / SNAP_EVERY);
@@ -109,7 +118,7 @@ function start(root: HTMLElement) {
     if (name === 'settings') renderSettings();
     refresh(true);
     dlg.showModal();
-    save(s, history);
+    save(s, history, saveKey);
   }
 
   /* ---------- Sauvegarde et retour en arrière ---------- */
@@ -131,7 +140,7 @@ function start(root: HTMLElement) {
     history = [];
     resetTo(createState());
     pushSnapshot(history, s);
-    save(s, history);
+    save(s, history, saveKey);
     lastSpeed = 1;
     resume();
   }
@@ -141,7 +150,7 @@ function start(root: HTMLElement) {
     history = history.slice(0, i + 1); // le « futur » abandonné disparaît
     resetTo(clone(h.state));
     s.messages.push({ text: `Retour au ${snapLabel(h).toLowerCase()}.`, tone: 'info' });
-    save(s, history);
+    save(s, history, saveKey);
     resume();
   }
   function renderSettings() {
@@ -196,7 +205,7 @@ function start(root: HTMLElement) {
     zone.style.bottom = pct(ZONE.min);
     zone.style.height = `${((ZONE.max - ZONE.min) / 220) * 100}%`;
     set(field('temp'), `${Math.round(s.temp)}°C`);
-    const tz = s.temp < ZONE.min - 5 ? 'cold' : s.temp > 160 ? 'hot' : s.temp > ZONE.max + 5 ? 'warm' : 'ok';
+    const tz = s.temp < ZONE.min - 5 ? 'cold' : s.temp > 170 ? 'hot' : s.temp > ZONE.max + 5 ? 'warm' : 'ok';
     field('gauge').dataset.zone = tz;
     set(field('tempHint'), { cold: 'Trop froid', ok: 'Low & slow', warm: 'Un peu chaud', hot: 'Ça brûle !' }[tz]);
     field('fuel').style.width = `${s.fuel}%`;
@@ -342,9 +351,9 @@ function start(root: HTMLElement) {
     if (ready && (s.upg.probe || s.lid)) return `${PRODUCTS[ready.product].short} est à point : ouvre le couvercle et clique « Sortir ».`;
     if (servable) return `Un client veut ${PRODUCTS[servable.product].short.toLowerCase()} et tu en as : clique « Servir ».`;
     if (s.smokeQ >= 0 && s.smokeQ <= 0.35 && !s.lid) return 'Fumée blanche : ouvre un peu plus le clapet d’air.';
-    if (s.temp > 150 && !s.lid) return 'Trop chaud : ferme un peu le clapet d’air.';
+    if (s.temp > 155 && !s.lid) return 'Trop chaud : ferme un peu le clapet d’air.';
     if (s.lid && !(freeSlot && hasFridge)) return 'Referme le couvercle, la chaleur s’échappe.';
-    if (s.temp < ZONE.min - 5 && !s.lid) return s.fuel < 25 ? 'Le feu faiblit : remets une bûche.' : 'Ça chauffe… attends d’atteindre 107 °C.';
+    if (s.temp < ZONE.min - 5 && !s.lid) return s.fuel < 25 ? 'Le feu faiblit : remets une bûche.' : `Ça chauffe… attends d’atteindre ${ZONE.min} °C.`;
     if (s.fuel < 20 && s.logs > 0) return 'Le feu faiblit : remets une bûche.';
     if (s.logs < 3) return 'Bois presque épuisé : « Acheter » → bûches.';
     if (freeSlot && hasFridge) return s.lid ? 'Clique une pièce du frigo pour la poser sur la grille.' : 'Place libre sur la grille : ouvre le couvercle et pose une pièce.';
@@ -376,14 +385,14 @@ function start(root: HTMLElement) {
     set(field('overStats'), `${dayOf(s)} jour(s) tenus, ${s.served} clients servis, ${s.totalEarned} € encaissés. Record : ${best} €.`);
     $('[data-over]').hidden = false;
     setSpeed(0);
-    save(s, history);
+    save(s, history, saveKey);
   }
 
   /* ---------- Boucle ---------- */
 
   let saveTimer = 0;
-  addEventListener('pagehide', () => save(s, history));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(s, history); });
+  addEventListener('pagehide', () => save(s, history, saveKey));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(s, history, saveKey); });
 
   // Écran d'accueil : « Continuer » si une partie existe.
   if (saved) {
@@ -409,7 +418,8 @@ function start(root: HTMLElement) {
       while (dh > 0) { const d = Math.min(dh, 0.02); step(s, d); dh -= d; }
       const slot = Math.floor(s.clock / SNAP_EVERY);
       if (slot !== snapSlot) { snapSlot = slot; pushSnapshot(history, s); }
-      if ((saveTimer += dt) > 2) { saveTimer = 0; save(s, history); }
+      if ((saveTimer += dt) > 2) { saveTimer = 0; save(s, history, saveKey); }
+      s.playSeconds += dt;
       if (s.over && $('[data-over]').hidden) gameOver();
     }
     flushMessages();
@@ -419,4 +429,24 @@ function start(root: HTMLElement) {
   }
   refresh(true);
   requestAnimationFrame(frame);
+
+  // API de pilotage, utilisée par le menu de test (/dev/).
+  return {
+    get state() { return s; },
+    get history() { return history; },
+    get speed() { return speed; },
+    scene,
+    /** Modifie l'état en direct puis rafraîchit l'interface. */
+    mutate(fn: (st: State) => void) { fn(s); refresh(true); },
+    /** Remplace tout l'état (scénario, import JSON…). */
+    load(next: State) { resetTo(next); pushSnapshot(history, s); refresh(true); },
+    setSpeed(v: number) { setSpeed(v); },
+    newGame,
+    restore,
+    gameOver,
+    openDialog,
+    hideOverlays() { resetTo(s); refresh(true); },
+    saveNow() { save(s, history, saveKey); },
+    saveKey: saveKey ?? 'low-slow-tycoon-save',
+  };
 }

@@ -1,0 +1,193 @@
+// Banc de test : la liste des outils du menu /dev/.
+// Pour ajouter un outil, ajoute une entrée dans une section (ou une nouvelle section) :
+//   - action : un bouton qui lance run(api)
+//   - number : un champ numérique branché sur get/set
+//   - toggle : une case à cocher branchée sur get/set
+import * as G from '../scripts/smoker-game/game';
+import type { GameApi } from '../scripts/smoker-game/main';
+import type { State } from '../scripts/smoker-game/game';
+
+export type Api = NonNullable<GameApi>;
+export type Tool =
+  | { kind: 'action'; label: string; hint?: string; run: (api: Api) => void | string }
+  | { kind: 'number'; label: string; min?: number; max?: number; step?: number; get: (s: State) => number; set: (s: State, v: number) => void }
+  | { kind: 'toggle'; label: string; get: (s: State) => boolean; set: (s: State, v: boolean) => void };
+export interface Section { id: string; title: string; tools: Tool[] }
+
+/* ---------- Aides ---------- */
+
+const act = (label: string, run: (api: Api) => void | string, hint?: string): Tool => ({ kind: 'action', label, run, hint });
+const edit = (label: string, fn: (s: State) => void, hint?: string): Tool => act(label, (api) => api.mutate(fn), hint);
+
+/** Fait avancer la simulation de `hours` heures de jeu. */
+export function advance(s: State, hours: number) {
+  let left = hours;
+  while (left > 0 && !s.over) { const d = Math.min(left, 0.02); G.step(s, d); left -= d; }
+}
+
+/** Remet le nombre d'emplacements en accord avec les grilles débloquées. */
+export function syncSlots(s: State) {
+  const n = G.slotCount(s);
+  while (s.slots.length < n) s.slots.push(null);
+  if (s.slots.length > n) s.slots.length = n;
+}
+
+export function placeMeat(s: State, id: G.ProductId, temp = 5) {
+  const i = s.slots.findIndex((m, k) => !m && k < G.slotCount(s));
+  if (i < 0) return false;
+  s.slots[i] = { uid: s.nextId++, product: id, temp, smoke: 1, smokeW: 1, burn: 0, hours: 0, ready: false, dry: false };
+  return true;
+}
+
+export function spawnCustomer(s: State, id: G.ProductId, patience = 3.5) {
+  s.customers.push({ id: s.nextId++, product: id, patience, max: Math.max(patience, 3.5) });
+}
+
+const setHour = (s: State, h: number) => { s.clock = Math.floor(s.clock / 24) * 24 + h; };
+const unlockAll = (s: State, v: boolean) => { for (const u of G.UPGRADES) s.upg[u.id] = v; syncSlots(s); };
+
+/** États prêts à l'emploi. */
+export const SCENARIOS: Record<string, () => State> = {
+  'Début de partie': () => G.createState(),
+  'Stand ouvert, feu en place': () => {
+    const s = G.createState();
+    s.clock = 11.5; s.fuel = 60; s.temp = 122; s.logs = 12;
+    placeMeat(s, 'ribs', 60); placeMeat(s, 'saucisses', 70); placeMeat(s, 'poitrine', 85); placeMeat(s, 'filet', 40);
+    spawnCustomer(s, 'saucisses'); spawnCustomer(s, 'ribs');
+    s.stock.push({ uid: s.nextId++, product: 'saucisses', quality: 0.9, age: 0 });
+    return s;
+  },
+  'Presque gagné (2 490 €)': () => {
+    const s = G.createState();
+    s.clock = 13; s.fuel = 50; s.temp = 120; s.totalEarned = 2490; s.money = 900; s.rep = 4.5;
+    s.stock.push({ uid: s.nextId++, product: 'ribs', quality: 1, age: 0 });
+    spawnCustomer(s, 'ribs');
+    return s;
+  },
+  'Faillite imminente': () => {
+    const s = G.createState();
+    s.clock = 15; s.money = 1; s.logs = 0; s.fuel = 2; s.temp = 60;
+    s.fridge = { saucisses: 0, filet: 0, ribs: 0, poitrine: 0, epaule: 0 };
+    return s;
+  },
+  'Fin de partie, tout débloqué': () => {
+    const s = G.createState();
+    unlockAll(s, true);
+    s.clock = 24 * 3 + 19; s.money = 1200; s.totalEarned = 1900; s.rep = 5; s.fuel = 70; s.temp = 118; s.logs = 30;
+    for (const id of G.PRODUCT_IDS) placeMeat(s, id, 50 + Math.random() * 40);
+    for (let i = 0; i < 5; i++) spawnCustomer(s, G.PRODUCT_IDS[i]);
+    return s;
+  },
+  'Nuit, stand fermé': () => {
+    const s = G.createState();
+    s.clock = 23; s.fuel = 40; s.temp = 115; placeMeat(s, 'epaule', 66);
+    return s;
+  },
+};
+
+/* ---------- Le menu ---------- */
+
+export const SECTIONS: Section[] = [
+  {
+    id: 'scenarios', title: 'Scénarios',
+    tools: Object.entries(SCENARIOS).map(([name, make]) => act(name, (api) => { api.load(make()); api.setSpeed(1); return `Scénario « ${name} » chargé`; })),
+  },
+  {
+    id: 'temps', title: 'Temps',
+    tools: [
+      act('Pause', (api) => api.setSpeed(0)),
+      act('×1', (api) => api.setSpeed(1)),
+      act('×4', (api) => api.setSpeed(4)),
+      act('×16', (api) => api.setSpeed(16), 'Vitesse réservée au test'),
+      act('×32', (api) => api.setSpeed(32), 'Vitesse réservée au test'),
+      { kind: 'number', label: 'Heure', min: 0, max: 23.99, step: 0.25, get: (s) => +G.hourOf(s).toFixed(2), set: setHour },
+      edit('Aller à 10 h 55 (ouverture)', (s) => setHour(s, 10.9)),
+      edit('Aller à 21 h 55 (fermeture)', (s) => setHour(s, 21.9)),
+      edit('Avancer de 1 h', (s) => advance(s, 1)),
+      edit('Avancer de 6 h', (s) => advance(s, 6)),
+      edit('Avancer de 24 h', (s) => advance(s, 24)),
+    ],
+  },
+  {
+    id: 'argent', title: 'Argent et réputation',
+    tools: [
+      { kind: 'number', label: 'Argent (€)', min: 0, step: 10, get: (s) => Math.floor(s.money), set: (s, v) => { s.money = v; } },
+      { kind: 'number', label: 'Encaissé total (€)', min: 0, step: 50, get: (s) => s.totalEarned, set: (s, v) => { s.totalEarned = v; } },
+      { kind: 'number', label: 'Réputation (0–5)', min: 0, max: 5, step: 0.1, get: (s) => +s.rep.toFixed(1), set: (s, v) => { s.rep = v; } },
+      edit('+100 €', (s) => { s.money += 100; }),
+      edit('+1 000 €', (s) => { s.money += 1000; }),
+    ],
+  },
+  {
+    id: 'feu', title: 'Feu et fumée',
+    tools: [
+      { kind: 'number', label: 'Température (°C)', min: 0, max: 260, step: 5, get: (s) => Math.round(s.temp), set: (s, v) => { s.temp = v; } },
+      { kind: 'number', label: 'Bois dans le foyer (0–100)', min: 0, max: 100, step: 5, get: (s) => Math.round(s.fuel), set: (s, v) => { s.fuel = v; } },
+      { kind: 'number', label: 'Clapet (0–100 %)', min: 0, max: 100, step: 5, get: (s) => Math.round(s.vent * 100), set: (s, v) => { s.vent = v / 100; } },
+      { kind: 'number', label: 'Bûches en stock', min: 0, step: 1, get: (s) => s.logs, set: (s, v) => { s.logs = v; } },
+      edit('Feu parfait (120 °C)', (s) => { s.temp = 120; s.fuel = 55; s.vent = 0.5; s.freshLog = 0; }),
+      edit('Feu éteint', (s) => { s.fuel = 0; s.temp = 30; }),
+      edit('Surchauffe (195 °C)', (s) => { s.temp = 195; s.fuel = 100; s.vent = 1; }),
+      edit('Fumée blanche', (s) => { s.fuel = 95; s.vent = 0.05; s.freshLog = 1; }),
+    ],
+  },
+  {
+    id: 'viande', title: 'Viande et grille',
+    tools: [
+      ...G.PRODUCT_IDS.map((id) => edit(`Poser : ${G.PRODUCTS[id].short}`, (s) => { placeMeat(s, id); }, 'Sans ouvrir le couvercle ni payer')),
+      edit('Remplir la grille', (s) => { while (placeMeat(s, G.PRODUCT_IDS[Math.floor(Math.random() * 5)], 20 + Math.random() * 40)); }),
+      edit('Tout mettre à point', (s) => { for (const m of s.slots) if (m) m.temp = G.PRODUCTS[m.product].target + 2; }),
+      edit('Tout faire sécher', (s) => { for (const m of s.slots) if (m) m.temp = G.PRODUCTS[m.product].target + 16; }),
+      edit('Vider la grille', (s) => { s.slots = s.slots.map(() => null); }),
+      edit('Frigo plein (×5)', (s) => { for (const id of G.PRODUCT_IDS) s.fridge[id] = 5; }),
+    ],
+  },
+  {
+    id: 'clients', title: 'Clients et stock',
+    tools: [
+      edit('Un client', (s) => spawnCustomer(s, G.PRODUCT_IDS[Math.floor(Math.random() * 5)])),
+      edit('Rush : 6 clients', (s) => { for (let i = 0; i < 6; i++) spawnCustomer(s, G.PRODUCT_IDS[i % 5]); }),
+      edit('Patience presque finie', (s) => { for (const c of s.customers) c.patience = 0.15; }),
+      edit('Vider la file', (s) => { s.customers = []; }),
+      edit('Stock : 1 de chaque ★★★', (s) => { for (const id of G.PRODUCT_IDS) s.stock.push({ uid: s.nextId++, product: id, quality: 1, age: 0 }); }),
+      edit('Vider le stock', (s) => { s.stock = []; }),
+    ],
+  },
+  {
+    id: 'competences', title: 'Compétences',
+    tools: [
+      edit('Tout débloquer', (s) => unlockAll(s, true)),
+      edit('Tout verrouiller', (s) => unlockAll(s, false)),
+      ...G.UPGRADES.map((u): Tool => ({ kind: 'toggle', label: u.name, get: (s) => s.upg[u.id], set: (s, v) => { s.upg[u.id] = v; syncSlots(s); } })),
+    ],
+  },
+  {
+    id: 'ecrans', title: 'Écrans et menus',
+    tools: [
+      act('Écran de victoire', (api) => { api.mutate((s) => { s.totalEarned = Math.max(s.totalEarned, G.GOAL); }); api.victory(); }),
+      act('Écran de faillite', (api) => { api.mutate((s) => { s.over = true; }); api.gameOver(); }),
+      act('Masquer les écrans', (api) => { api.mutate((s) => { s.over = false; }); api.hideOverlays(); }),
+      act('Menu Acheter', (api) => api.openDialog('shop')),
+      act('Menu Améliorations', (api) => api.openDialog('tree')),
+      act('Menu Réglages', (api) => api.openDialog('settings')),
+    ],
+  },
+  {
+    id: 'sauvegarde', title: 'Sauvegarde',
+    tools: [
+      act('Sauvegarder maintenant', (api) => { api.saveNow(); return 'Sauvegardé'; }),
+      act('Copier l’état (JSON)', (api) => {
+        const json = JSON.stringify(api.state, null, 2);
+        navigator.clipboard?.writeText(json).catch(() => {});
+        return 'État copié dans le presse-papiers';
+      }),
+      act('Coller un état (JSON)', (api) => {
+        const raw = prompt('Colle un état JSON :');
+        if (!raw) return;
+        try { api.load({ ...G.createState(), ...JSON.parse(raw), messages: [] }); return 'État importé'; } catch { return 'JSON invalide'; }
+      }),
+      act('Nouvelle partie', (api) => api.newGame()),
+      act('Effacer la sauvegarde de test', (api) => { localStorage.removeItem(api.saveKey); return 'Sauvegarde de test effacée (rechargement conseillé)'; }),
+    ],
+  },
+];

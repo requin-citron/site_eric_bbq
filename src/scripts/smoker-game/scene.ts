@@ -5,14 +5,15 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { FeteSquare } from './decor';
+import { FeteSquare, makeFigure } from './decor';
 import { PRODUCTS, ZONE, isOpen, slotCount, statusOf, type ProductId, type State } from './game';
 
 export type Pick =
   | { action: 'log' }
   | { action: 'lid' }
   | { action: 'meat'; slot: number }
-  | { action: 'customer'; id: number };
+  | { action: 'customer'; id: number }
+  | { action: 'none' };
 
 const R = 0.75;       // rayon du fût
 const L = 2.6;        // longueur du fût
@@ -76,6 +77,7 @@ export class SmokerScene {
   private bloom: UnrealBloomPass;
   private decor: FeteSquare;
   private embers: Puff[] = [];
+  private staff: { id: 'apprenti' | 'second' | 'serveur'; g: THREE.Group; baseRot: number }[] = [];
   private emberTimer = 0;
   private down = { x: 0, y: 0, t: 0 };
   private hovered: THREE.Object3D | null = null;
@@ -123,6 +125,7 @@ export class SmokerScene {
     this.bulbs = new THREE.MeshStandardMaterial({ color: 0x332211, emissive: 0xffb15e, emissiveIntensity: 3 });
 
     this.buildWorkLamp();
+    this.buildStaff();
     this.decor = new FeteSquare(true);
     this.scene.add(this.decor.group);
     this.buildGround();
@@ -415,6 +418,31 @@ export class SmokerScene {
     }
   }
 
+  /** L'équipe (branche Automatisation) : tablier blanc et calot orange. Visibles une fois embauchés. */
+  private buildStaff() {
+    const apron = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 });
+    const cap = new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.6 });
+    const spots = [
+      { id: 'apprenti' as const, pos: [-0.7, 0, 1.45], rot: Math.PI, label: 'Apprenti pitmaster : sort les pièces à point' },
+      { id: 'second' as const, pos: [0.55, 0, 1.5], rot: Math.PI + 0.3, label: 'Second de cuisine : remplit la grille' },
+      { id: 'serveur' as const, pos: [2.45, 0, 1.2], rot: Math.PI / 2, label: 'Serveur : sert les clients' },
+    ];
+    spots.forEach((sp, i) => {
+      const g = makeFigure(500 + i * 7);
+      const a = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.62, 0.05), apron);
+      a.position.set(0, 1.0, 0.24);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 14), cap);
+      c.position.y = 1.8;
+      g.add(a, c);
+      g.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+      g.rotation.y = sp.rot;
+      g.visible = false;
+      g.traverse((o) => { o.userData.label = sp.label; o.userData.pick = { action: 'none' }; });
+      this.scene.add(g);
+      this.staff.push({ id: sp.id, g, baseRot: sp.rot });
+    });
+  }
+
   /** Baladeuse sur un mât à côté du fumoir : on y voit clair pour bosser la nuit. */
   private buildWorkLamp() {
     const g = new THREE.Group();
@@ -565,6 +593,10 @@ export class SmokerScene {
   update(s: State, dt: number, t: number) {
     // La fête : le manège tourne et la foule est là tant que le stand est ouvert.
     this.totem.visible = s.upg.totem;
+    this.staff.forEach((m, i) => {
+      m.g.visible = s.upg[m.id];
+      m.g.rotation.y = m.baseRot + Math.sin(t * 0.7 + i * 2) * 0.35; // ils jettent un œil autour d'eux
+    });
     this.decor.update(dt, t, isOpen(s));
 
     // Feu
@@ -711,7 +743,7 @@ export class SmokerScene {
     c.lineWidth = 12; c.strokeStyle = '#ff6300';
     c.beginPath(); c.arc(64, 64, 44, ang(ZONE.min), ang(ZONE.max)); c.stroke();
     c.lineWidth = 10; c.strokeStyle = '#b3261e';
-    c.beginPath(); c.arc(64, 64, 44, ang(160), ang(250)); c.stroke();
+    c.beginPath(); c.arc(64, 64, 44, ang(170), ang(250)); c.stroke();
     c.save(); c.translate(64, 64); c.rotate(ang(temp));
     c.fillStyle = '#111'; c.fillRect(0, -3, 50, 6); c.restore();
     c.fillStyle = '#111'; c.beginPath(); c.arc(64, 64, 7, 0, Math.PI * 2); c.fill();

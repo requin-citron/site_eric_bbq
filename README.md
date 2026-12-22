@@ -46,6 +46,33 @@ npm run dev       # http://localhost:4321, rechargement automatique
 | Jeu 3D (Low & Slow Tycoon) | `/jeu/` |
 | Widgets (démo, non indexée) | `/widgets/` |
 
+## Tests
+
+```sh
+npm test              # lance tous les tests une fois (≈ 2 s)
+npm run test:watch    # relance les tests à chaque modification
+npm run test:update   # met à jour les références figées après un changement VOULU
+```
+
+Les tests ([Vitest](https://vitest.dev)) sont dans `tests/` :
+
+| Fichier                     | Ce qu’il vérifie                                                                 |
+| :-------------------------- | :------------------------------------------------------------------------------- |
+| `tests/game.test.ts`        | Tests unitaires de la simulation : feu, inertie, fumée, cuisson, clients, achats, arbre de compétences, faillite |
+| `tests/save.test.ts`        | Sauvegarde localStorage, anciennes sauvegardes, historique pour remonter le temps |
+| `tests/regression.test.ts`  | Non-régression : des joueurs automatiques doivent finir la partie en moins d’une heure ; constantes d’équilibrage et déroulé d’une journée de référence figés dans `tests/__snapshots__/` |
+| `tests/dev-tools.test.ts`   | Chaque outil et chaque scénario du banc de test `/dev/` fonctionne |
+
+Si un test de `regression.test.ts` casse après un changement d’équilibrage voulu, relis le diff affiché, puis lance `npm run test:update` et commite les fichiers `.snap` mis à jour.
+
+## Banc de test du jeu (`/dev/`, privé)
+
+Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec un menu de test à gauche (touche `²` pour l’ouvrir ou le fermer) : scénarios prêts à l’emploi, vitesse ×16/×32, saut d’heure, argent, feu, viande, clients, compétences, écrans de fin, import/export de l’état JSON, inspecteur d’état, journal.
+
+- Cette page n’existe **qu’en dev** : elle est injectée par `astro.config.mjs` uniquement avec `astro dev`, et `npm run build` ne la génère jamais.
+- Elle utilise sa propre sauvegarde (`low-slow-tycoon-save-dev`) : tester ne touche pas à ta vraie partie.
+- Pour ajouter un outil, ajoute une entrée dans `src/dev/tools.ts` (`action`, `number` ou `toggle`). Les tests de `tests/dev-tools.test.ts` le vérifient automatiquement.
+
 ## Où modifier quoi
 
 | Quoi                                  | Fichier                                     |
@@ -57,7 +84,8 @@ npm run dev       # http://localhost:4321, rechargement automatique
 | Mise en page commune des widgets      | `src/styles/base.css`                       |
 | Widgets (composants)                  | `src/components/widgets/`                   |
 | Pages                                 | `src/pages/`                                |
-| Jeu : simulation / 3D / interface     | `src/scripts/smoker-game/` (`game.ts`, `scene.ts`, `main.ts`, `save.ts` pour la sauvegarde localStorage), style `src/styles/game.css` |
+| Jeu : composant de page              | `src/components/game/Game.astro`            |
+| Jeu : simulation / 3D / interface     | `src/scripts/smoker-game/` (`game.ts`, `scene.ts`, `main.ts`, `save.ts` pour la sauvegarde localStorage, `decor.ts` pour la place du village), style `src/styles/game.css` |
 
 > ⚠ L’e-mail de contact est provisoire (`eric@exemple.fr`). Il faut le remplacer dans `src/data/site.ts` (constante `email`) avant la mise en ligne.
 

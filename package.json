@@ -9,10 +9,16 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:update": "vitest run -u"
   },
   "dependencies": {
     "astro": "^7.5.2",
     "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

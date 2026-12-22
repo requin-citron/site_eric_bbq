@@ -16,22 +16,23 @@ export interface Product {
 }
 
 export const PRODUCTS: Record<ProductId, Product> = {
-  saucisses: { id: 'saucisses', name: 'Saucisses fumées', short: 'Saucisses', cost: 5, price: 16, target: 72, k: 0.55, stall: false, weight: 3 },
-  filet: { id: 'filet', name: 'Filet mignon', short: 'Filet', cost: 9, price: 28, target: 63, k: 0.4, stall: false, weight: 2 },
-  ribs: { id: 'ribs', name: 'Travers (ribs)', short: 'Ribs', cost: 12, price: 36, target: 92, k: 0.2, stall: false, weight: 3 },
-  poitrine: { id: 'poitrine', name: 'Poitrine de porc', short: 'Poitrine', cost: 14, price: 44, target: 90, k: 0.17, stall: false, weight: 2.5 },
-  epaule: { id: 'epaule', name: 'Épaule effilochée', short: 'Épaule', cost: 18, price: 64, target: 94, k: 0.15, stall: true, weight: 2 },
+  saucisses: { id: 'saucisses', name: 'Saucisses fumées', short: 'Saucisses', cost: 3, price: 16, target: 72, k: 0.55, stall: false, weight: 3 },
+  filet: { id: 'filet', name: 'Filet mignon', short: 'Filet', cost: 6, price: 28, target: 63, k: 0.4, stall: false, weight: 2 },
+  ribs: { id: 'ribs', name: 'Travers (ribs)', short: 'Ribs', cost: 8, price: 36, target: 92, k: 0.2, stall: false, weight: 3 },
+  poitrine: { id: 'poitrine', name: 'Poitrine de porc', short: 'Poitrine', cost: 9, price: 44, target: 90, k: 0.17, stall: false, weight: 2.5 },
+  epaule: { id: 'epaule', name: 'Épaule effilochée', short: 'Épaule', cost: 12, price: 64, target: 94, k: 0.15, stall: true, weight: 2 },
 };
 export const PRODUCT_IDS = Object.keys(PRODUCTS) as ProductId[];
 
 // Arbre de compétences : 3 branches, chaque palier demande le précédent.
-export type BranchId = 'feu' | 'cuisson' | 'stand';
+export type BranchId = 'feu' | 'cuisson' | 'stand' | 'auto';
 export const BRANCHES: { id: BranchId; name: string; desc: string }[] = [
   { id: 'feu', name: 'Maître du feu', desc: 'Un feu plus stable et plus propre.' },
   { id: 'cuisson', name: 'Pitmaster', desc: 'Plus de place et plus de contrôle sur la cuisson.' },
   { id: 'stand', name: 'Commerçant', desc: 'Plus de clients, plus patients, qui paient mieux.' },
+  { id: 'auto', name: 'Automatisation', desc: 'Une équipe payée une fois pour toutes, qui fait tourner le fumoir à ta place.' },
 ];
-export type UpgradeId = 'oak' | 'insul' | 'commis' | 'probe' | 'racks1' | 'racks2' | 'word' | 'totem' | 'sauce';
+export type UpgradeId = 'oak' | 'insul' | 'commis' | 'probe' | 'racks1' | 'racks2' | 'word' | 'totem' | 'sauce' | 'apprenti' | 'second' | 'serveur';
 export interface Upgrade { id: UpgradeId; branch: BranchId; tier: number; name: string; desc: string; cost: number; requires?: UpgradeId }
 export const UPGRADES: Upgrade[] = [
   { id: 'oak', branch: 'feu', tier: 1, name: 'Chêne sec 2 ans', desc: 'Beaucoup moins de fumée blanche quand on remet une bûche.', cost: 90 },
@@ -43,10 +44,14 @@ export const UPGRADES: Upgrade[] = [
   { id: 'word', branch: 'stand', tier: 1, name: 'Bouche-à-oreille', desc: 'Les clients attendent 30 % plus longtemps.', cost: 80 },
   { id: 'totem', branch: 'stand', tier: 2, name: 'Totem lumineux', desc: '+40 % de clients sur le stand.', cost: 220, requires: 'word' },
   { id: 'sauce', branch: 'stand', tier: 3, name: 'Sauce maison', desc: 'Chaque vente rapporte 20 % de plus.', cost: 300, requires: 'totem' },
+  // Fin de jeu : des employés embauchés une fois pour toutes (pas de salaire).
+  { id: 'apprenti', branch: 'auto', tier: 1, name: 'Apprenti pitmaster', desc: 'Sort tout seul les pièces dès qu’elles sont à point.', cost: 1500 },
+  { id: 'second', branch: 'auto', tier: 2, name: 'Second de cuisine', desc: 'Remplit la grille tout seul, et rachète la viande quand le frigo est vide.', cost: 1800, requires: 'apprenti' },
+  { id: 'serveur', branch: 'auto', tier: 3, name: 'Serveur', desc: 'Sert tout seul les clients dès que la pièce est au chaud.', cost: 2000, requires: 'second' },
 ];
 
-export const LOG_PACKS = [{ qty: 6, cost: 15 }, { qty: 15, cost: 33 }];
-export const ZONE = { min: 107, max: 135 }; // la zone « low & slow »
+export const LOG_PACKS = [{ qty: 6, cost: 10 }, { qty: 15, cost: 22 }];
+export const ZONE = { min: 105, max: 140 }; // la zone « low & slow »
 const AMBIENT = 18;
 
 export interface Meat {
@@ -88,19 +93,21 @@ export interface State {
   served: number;
   lost: number;
   commisCooldown: number;
+  staffCooldown: number; // les employés travaillent à leur rythme
   over: boolean;
+  playSeconds: number; // temps réel joué
   messages: Message[];
   nextId: number;
 }
 
 export function createState(): State {
   return {
-    clock: 9, money: 100, rep: 2.5, logs: 8, fuel: 0, freshLog: 0, vent: 0.5, lid: false,
+    clock: 8, money: 150, rep: 2.5, logs: 8, fuel: 0, freshLog: 0, vent: 0.5, lid: false,
     temp: AMBIENT, intensity: 0, smokeQ: -1,
     slots: [null, null, null, null], stock: [], customers: [],
-    upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false },
-    fridge: { saucisses: 2, filet: 0, ribs: 1, poitrine: 0, epaule: 0 },
-    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, over: false,
+    upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
+    fridge: { saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 },
+    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0,
     messages: [], nextId: 1,
   };
 }
@@ -119,16 +126,16 @@ export const clockLabel = (s: State) => {
 /** Qualité finale (0–1) si on sort la pièce maintenant. */
 export function qualityOf(m: Meat): number {
   const d = m.temp - PRODUCTS[m.product].target;
-  const done = d < -8 ? 0.15 : d < -3 ? 0.55 : d < 0 ? 0.85 : d <= 8 ? 1 : d <= 14 ? 0.75 : 0.45;
+  const done = d < -8 ? 0.25 : d < -3 ? 0.65 : d < 0 ? 0.9 : d <= 10 ? 1 : d <= 18 ? 0.8 : 0.55;
   const smoke = m.smokeW > 0 ? m.smoke / m.smokeW : 0;
-  return clamp(done * (0.55 + 0.45 * smoke) * (1 - 0.7 * m.burn));
+  return clamp(done * (0.7 + 0.3 * smoke) * (1 - 0.6 * m.burn));
 }
 
 export type MeatStatus = 'raw' | 'cooking' | 'stall' | 'ready' | 'dry';
 export function statusOf(m: Meat): MeatStatus {
   const p = PRODUCTS[m.product];
   const d = m.temp - p.target;
-  if (d > 8) return 'dry';
+  if (d > 10) return 'dry';
   if (d >= 0) return 'ready';
   if (p.stall && m.temp >= 63 && m.temp <= 74) return 'stall';
   return m.temp < 40 ? 'raw' : 'cooking';
@@ -143,7 +150,7 @@ export function addLog(s: State, auto = false): boolean {
   if (s.fuel > 92) { if (!auto) say(s, 'Le foyer est plein.', 'warn'); return false; }
   const wasOut = s.fuel <= 0;
   s.logs -= 1;
-  s.fuel = Math.min(100, s.fuel + 20);
+  s.fuel = Math.min(100, s.fuel + 25);
   s.freshLog = 1;
   if (wasOut && !auto) say(s, 'Le feu prend. Laisse monter vers 110–135 °C.', 'good');
   return true;
@@ -165,17 +172,48 @@ export function loadMeat(s: State, slot: number, id: ProductId): boolean {
   return true;
 }
 
-export function pullMeat(s: State, slot: number): boolean {
+export function pullMeat(s: State, slot: number, by?: string): boolean {
   const m = s.slots[slot];
   if (!m) return false;
-  if (!s.lid) { say(s, 'Ouvre le couvercle pour sortir la viande.', 'warn'); return false; }
+  if (!s.lid && !by) { say(s, 'Ouvre le couvercle pour sortir la viande.', 'warn'); return false; }
   const q = qualityOf(m);
   s.slots[slot] = null;
   s.stock.push({ uid: m.uid, product: m.product, quality: q, age: 0 });
   const p = PRODUCTS[m.product];
   const verdict = q >= 0.85 ? 'parfait' : q >= 0.6 ? 'correct' : statusOf(m) === 'dry' ? 'trop sec' : 'pas terrible';
-  say(s, `${p.short} sorti : ${'★'.repeat(stars(q))} ${verdict}.`, q >= 0.6 ? 'good' : 'warn');
+  say(s, `${by ? `${by} sort ${p.short.toLowerCase()}` : `${p.short} sorti`} : ${'★'.repeat(stars(q))} ${verdict}.`, q >= 0.6 ? 'good' : 'warn');
   return true;
+}
+
+/** Ce que font les employés à chaque passage. Ils travaillent vite : pas besoin d'ouvrir le couvercle. */
+function staffWork(s: State) {
+  // L'apprenti sort ce qui est à point
+  if (s.upg.apprenti) {
+    s.slots.forEach((m, i) => { if (m && statusOf(m) === 'ready') pullMeat(s, i, 'L’apprenti'); });
+  }
+  // Le second remplit la grille : d'abord ce que les clients attendent, sinon ce qui manque au stock
+  if (s.upg.second) {
+    for (let i = 0; i < slotCount(s); i++) {
+      if (s.slots[i]) continue;
+      const id = nextToCook(s);
+      if (s.fridge[id] <= 0 && s.money >= PRODUCTS[id].cost + 20) { s.money -= PRODUCTS[id].cost; s.fridge[id] += 1; }
+      if (s.fridge[id] <= 0) break;
+      s.fridge[id] -= 1;
+      s.slots[i] = { uid: s.nextId++, product: id, temp: 5, smoke: 0, smokeW: 0, burn: 0, hours: 0, ready: false, dry: false };
+    }
+  }
+  // Le serveur sert dès que possible
+  if (s.upg.serveur) {
+    for (const c of [...s.customers]) if (canServe(s, c)) serve(s, c.id);
+  }
+}
+
+/** La pièce la plus utile à lancer : demandée et absente, sinon la moins représentée. */
+export function nextToCook(s: State): ProductId {
+  const count = (id: ProductId) => s.stock.filter((x) => x.product === id).length + s.slots.filter((m) => m?.product === id).length;
+  const wanted = s.customers.map((c) => c.product).find((id) => count(id) === 0);
+  if (wanted) return wanted;
+  return [...PRODUCT_IDS].sort((a, b) => count(a) - count(b) || PRODUCTS[b].weight - PRODUCTS[a].weight)[0];
 }
 
 export function canServe(s: State, c: Customer) { return s.stock.some((x) => x.product === c.product); }
@@ -190,9 +228,9 @@ export function serve(s: State, customerId: number): boolean {
   s.stock.splice(s.stock.indexOf(item), 1);
   s.customers.splice(i, 1);
   const p = PRODUCTS[c.product];
-  const gain = Math.round(p.price * (0.4 + 0.8 * item.quality) * (0.85 + s.rep * 0.06) * (s.upg.sauce ? 1.2 : 1));
+  const gain = Math.round(p.price * (0.6 + 0.6 * item.quality) * (0.85 + s.rep * 0.06) * (s.upg.sauce ? 1.2 : 1));
   s.money += gain; s.dayEarned += gain; s.totalEarned += gain; s.served += 1;
-  s.rep = clamp(s.rep + (item.quality - 0.6) * 0.3, 0, 5);
+  s.rep = clamp(s.rep + (item.quality - 0.55) * 0.3, 0, 5);
   say(s, item.quality >= 0.85 ? `Client ravi : +${gain} €` : item.quality >= 0.6 ? `Vendu : +${gain} €` : `Client déçu : +${gain} €`, item.quality >= 0.6 ? 'good' : 'warn');
   return true;
 }
@@ -239,20 +277,21 @@ export function step(s: State, dh: number) {
 
   // Feu
   const insul = s.upg.insul ? 0.65 : 1;
-  if (s.fuel > 0) s.fuel = Math.max(0, s.fuel - (4 + 14 * s.vent) * insul * dh);
-  s.freshLog = Math.max(0, s.freshLog - dh * 3);
+  if (s.fuel > 0) s.fuel = Math.max(0, s.fuel - (3 + 9 * s.vent) * insul * dh);
+  s.freshLog = Math.max(0, s.freshLog - dh * 4);
   s.intensity = s.fuel > 0 ? Math.min(1, s.fuel / 35) * (0.3 + 0.7 * s.vent) : 0;
 
   let teq = AMBIENT + s.intensity * 175;
-  let rate = 1.1;
-  if (s.lid) { teq = teq * 0.55 + AMBIENT * 0.45; rate = 3; }
+  // Inertie : la chambre en acier épais réagit lentement (constante de temps ≈ 1 h 40 de jeu).
+  let rate = 0.6;
+  if (s.lid) { teq = teq * 0.75 + AMBIENT * 0.25; rate = 1.4; }
   s.temp += (teq - s.temp) * (1 - Math.exp(-rate * dh));
 
   // Fumée : bleue (fine, bonne) ou blanche (épaisse, amère)
   if (s.intensity < 0.02) s.smokeQ = -1;
   else {
-    let dirty = (s.fuel / 100) * 0.9 - s.vent * 1.1 + s.freshLog * (s.upg.oak ? 0.35 : 0.8) + 0.15;
-    if (s.temp < 90) dirty += 0.2;
+    let dirty = (s.fuel / 100) * 0.8 - s.vent * 1.1 + s.freshLog * (s.upg.oak ? 0.2 : 0.45) + 0.05;
+    if (s.temp < 90) dirty += 0.1;
     s.smokeQ = 1 - clamp(dirty);
   }
 
@@ -263,16 +302,17 @@ export function step(s: State, dh: number) {
     const k = p.k * (p.stall && m.temp >= 63 && m.temp <= 74 ? 0.3 : 1);
     m.temp += (s.temp - m.temp) * (1 - Math.exp(-k * dh));
     if (m.temp < 60 && s.smokeQ >= 0 && !s.lid) { m.smoke += s.smokeQ * dh; m.smokeW += dh; }
-    if (s.temp > 160) m.burn = Math.min(1, m.burn + ((s.temp - 160) / 40) * dh * 0.5);
+    if (s.temp > 170) m.burn = Math.min(1, m.burn + ((s.temp - 170) / 40) * dh * 0.4);
     m.hours += dh;
-    if (!m.ready && m.temp >= p.target) { m.ready = true; say(s, `${p.short} à point (${Math.round(m.temp)} °C à cœur) !`, 'good'); }
-    if (!m.dry && m.temp >= p.target + 9) { m.dry = true; say(s, `${p.short} est en train de sécher !`, 'bad'); }
+    // Pas de notification : sans sonde, c'est au joueur d'aller vérifier.
+    if (!m.ready && m.temp >= p.target) m.ready = true;
+    if (!m.dry && m.temp >= p.target + 11) m.dry = true;
   }
 
   // Le stock attend au chaud mais perd peu à peu
   for (const x of s.stock) {
     x.age += dh;
-    if (x.age > 1.5) x.quality = Math.max(0.15, x.quality - 0.05 * dh);
+    if (x.age > 3) x.quality = Math.max(0.3, x.quality - 0.03 * dh);
   }
 
   // Clients
@@ -280,7 +320,7 @@ export function step(s: State, dh: number) {
     const peak = (hour >= 12 && hour < 14) || (hour >= 19 && hour < 21) ? 1.6 : 1;
     const arrivals = 1.3 * (0.5 + s.rep / 5) * (s.upg.totem ? 1.4 : 1) * peak;
     if (s.customers.length < 6 && Math.random() < arrivals * dh) {
-      const max = s.upg.word ? 3.25 : 2.5;
+      const max = s.upg.word ? 4.5 : 3.5;
       s.customers.push({ id: s.nextId++, product: pickProduct(), patience: max, max });
     }
   }
@@ -288,7 +328,7 @@ export function step(s: State, dh: number) {
     c.patience -= dh;
     if (c.patience <= 0) {
       s.customers.splice(s.customers.indexOf(c), 1);
-      s.rep = clamp(s.rep - 0.12, 0, 5);
+      s.rep = clamp(s.rep - 0.06, 0, 5);
       s.lost += 1;
       say(s, `Un client est parti sans ${PRODUCTS[c.product].short.toLowerCase()}.`, 'bad');
     }
@@ -307,6 +347,13 @@ export function step(s: State, dh: number) {
   if (s.upg.commis && s.fuel < 18 && s.fuel > 0 && !s.lid && s.commisCooldown <= 0 && addLog(s, true)) {
     s.commisCooldown = 0.3;
     say(s, 'Le commis remet une bûche.', 'info');
+  }
+
+  // L'équipe (branche Automatisation)
+  s.staffCooldown = Math.max(0, s.staffCooldown - dh);
+  if (s.staffCooldown <= 0 && (s.upg.apprenti || s.upg.second || s.upg.serveur)) {
+    s.staffCooldown = 0.1;
+    staffWork(s);
   }
 
   // Faillite : plus rien pour relancer l'affaire

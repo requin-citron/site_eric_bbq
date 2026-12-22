@@ -1,7 +1,7 @@
 // Low & Slow Tycoon : sauvegarde dans le localStorage et historique pour remonter le temps.
 import { createState, dayOf, clockLabel, type State } from './game';
 
-const KEY = 'low-slow-tycoon-save';
+export const DEFAULT_KEY = 'low-slow-tycoon-save';
 const VERSION = 1;
 export const SNAP_EVERY = 2;  // une étape d'historique toutes les 2 h de jeu
 const MAX_SNAPS = 40;         // ≈ 3 jours et demi de jeu
@@ -13,7 +13,7 @@ interface SaveFile { v: number; current: State; history: Snapshot[] }
 export const clone = (s: State): State => ({ ...JSON.parse(JSON.stringify(s)), messages: [] });
 
 /** Recolle une sauvegarde sur un état neuf : les champs ajoutés plus tard gardent leur valeur par défaut. */
-function revive(raw: unknown): State | null {
+export function revive(raw: unknown): State | null {
   if (!raw || typeof raw !== 'object' || typeof (raw as State).clock !== 'number') return null;
   const base = createState();
   const o = raw as Partial<State>;
@@ -28,9 +28,9 @@ function revive(raw: unknown): State | null {
   };
 }
 
-export function load(): { current: State; history: Snapshot[] } | null {
+export function load(key = DEFAULT_KEY): { current: State; history: Snapshot[] } | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const file = JSON.parse(raw) as SaveFile;
     if (file.v !== VERSION) return null;
@@ -46,15 +46,15 @@ export function load(): { current: State; history: Snapshot[] } | null {
   }
 }
 
-export function save(current: State, history: Snapshot[]) {
+export function save(current: State, history: Snapshot[], key = DEFAULT_KEY) {
   try {
     const file: SaveFile = { v: VERSION, current: clone(current), history };
-    localStorage.setItem(KEY, JSON.stringify(file));
+    localStorage.setItem(key, JSON.stringify(file));
   } catch { /* stockage plein ou bloqué : la partie continue sans sauvegarde */ }
 }
 
-export function erase() {
-  try { localStorage.removeItem(KEY); } catch { /* idem */ }
+export function erase(key = DEFAULT_KEY) {
+  try { localStorage.removeItem(key); } catch { /* idem */ }
 }
 
 export function snapshot(s: State): Snapshot {

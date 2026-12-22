@@ -82,12 +82,12 @@ describe('précision', () => {
 });
 
 describe('mises et gains', () => {
-  it('table des gains : 6 → ×2,5, 5 → remboursé, moins → perdu', () => {
-    expect(PAYOUT).toEqual({ 6: 2.5, 5: 1 });
-    expect([6, 5, 4, 3, 0].map(payout)).toEqual([2.5, 1, 0, 0, 0]);
+  it('table des gains : 6 → ×2, 5 → moitié de la mise, moins → perdu', () => {
+    expect(PAYOUT).toEqual({ 6: 2, 5: 0.5 });
+    expect([6, 5, 4, 3, 0].map(payout)).toEqual([2, 0.5, 0, 0, 0]);
   });
 
-  it('équilibrage : un joueur moyen ne fait pas fortune (espérance proche de la mise)', () => {
+  it('équilibrage : le forain gagne en moyenne contre un joueur moyen', () => {
     // Joueur simulé : vise la boîte la plus basse et centrale, timing imprécis (écart-type 0,09)
     const rnd = seeded(11);
     const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, rnd()))) * Math.cos(2 * Math.PI * rnd());
@@ -105,8 +105,8 @@ describe('mises et gains', () => {
       }
       ev += payout(st.filter((x) => !x).length);
     }
-    expect(ev / N).toBeGreaterThan(0.8);
-    expect(ev / N).toBeLessThan(1.25);
+    expect(ev / N).toBeGreaterThan(0.6);  // pas une arnaque non plus
+    expect(ev / N).toBeLessThan(0.9);
   });
 
   it('la mise est prélevée au départ, le gain versé à la fin', () => {
@@ -114,19 +114,19 @@ describe('mises et gains', () => {
     s.money = 500;
     expect(G.fairBet(s, 100)).toBe(true);
     expect(s.money).toBe(400);
-    expect(G.fairSettle(s, 100, 6, payout(6))).toBe(250);
-    expect(s.money).toBe(650);
-    expect(s.fair).toEqual({ played: 1, won: 1, net: 150 });
+    expect(G.fairSettle(s, 100, 6, payout(6))).toBe(200);
+    expect(s.money).toBe(600);
+    expect(s.fair).toEqual({ played: 1, won: 1, net: 100 });
   });
 
-  it('perdu : la mise est perdue ; remboursé : bilan nul', () => {
+  it('perdu : la mise est perdue ; 5 boîtes : la moitié revient', () => {
     const s = G.createState();
     s.money = 500;
     G.fairBet(s, 100); G.fairSettle(s, 100, 2, 0);
     expect(s.money).toBe(400);
     G.fairBet(s, 50); G.fairSettle(s, 50, 5, payout(5));
-    expect(s.money).toBe(400);
-    expect(s.fair).toEqual({ played: 2, won: 0, net: -100 });
+    expect(s.money).toBe(375);
+    expect(s.fair).toEqual({ played: 2, won: 0, net: -125 });
   });
 
   it('impossible de miser plus que la caisse', () => {

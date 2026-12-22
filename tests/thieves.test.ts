@@ -166,14 +166,14 @@ describe('combat', () => {
     expect(s.thief).toBeNull();
   });
 
-  it('les seuils restent jouables (entre 45 et 92 %)', () => {
+  it('les seuils restent jouables (entre 45 et 85 %)', () => {
     const s = phase2();
     G.spawnThief(s);
     for (let lvl = 1; lvl <= 5; lvl++) for (const L of [-1, 0, 2, 5]) {
       s.thief!.level = lvl;
       for (const c of G.COMBAT) s.martial[c.id] = { unlocked: L >= 0, level: Math.max(0, L) };
       const { required, chartLevel } = G.fightSetup(s);
-      expect(required).toBeGreaterThanOrEqual(0.45); expect(required).toBeLessThanOrEqual(0.92);
+      expect(required).toBeGreaterThanOrEqual(0.45); expect(required).toBeLessThanOrEqual(0.85);
       expect(chartLevel).toBeGreaterThanOrEqual(0); expect(chartLevel).toBeLessThanOrEqual(4);
     }
   });

@@ -369,12 +369,17 @@ export const THIEF_TIME = 1.5;
 
 /* ---------- Série de victoires (killstreak) ---------- */
 
-/** Les trois boss de fin de série : partition la plus dure, seuil très haut, combat long. */
-export const BOSSES: Record<number, { name: string; subtitle: string; level: number; required: number; notes: number }> = {
-  8: { name: 'Le Parrain du Marché Noir', subtitle: 'Boss 1 sur 3', level: 7, required: 0.8, notes: 20 },
-  9: { name: 'L’Inspecteur des Fraudes', subtitle: 'Boss 2 sur 3', level: 8, required: 0.85, notes: 24 },
-  10: { name: 'L’U.R.S.S.A.F.', subtitle: 'Boss final · Union pour le Recouvrement des Saucisses, Sauces Agricoles et Fumées', level: 10, required: 0.9, notes: 28 },
+/**
+ * Les trois boss de fin de série. Précision exigée : `required` à puissance 0, puis −16 points
+ * à puissance maximale (s'entraîner au dojo paie). `chart` : niveau de la partition.
+ */
+export const BOSSES: Record<number, { name: string; subtitle: string; level: number; chart: number; required: number; notes: number }> = {
+  8: { name: 'Le Parrain du Marché Noir', subtitle: 'Boss 1 sur 3', level: 7, chart: 3, required: 0.78, notes: 16 },
+  9: { name: 'L’Inspecteur des Fraudes', subtitle: 'Boss 2 sur 3', level: 8, chart: 3, required: 0.82, notes: 20 },
+  10: { name: 'L’U.R.S.S.A.F.', subtitle: 'Boss final · Union pour le Recouvrement des Saucisses, Sauces Agricoles et Fumées', level: 10, chart: 4, required: 0.86, notes: 24 },
 };
+/** Bonus de précision des boss à puissance maximale. */
+export const BOSS_POWER_BONUS = 0.16;
 export type StreakRewardId = 'tournee' | 'garde' | 'billets' | 'bombe';
 /** Récompenses automatiques, débloquées en atteignant la série indiquée. */
 export const STREAK_REWARDS: { at: number; id: StreakRewardId; name: string; desc: string }[] = [
@@ -497,19 +502,23 @@ export function fightStyle(s: State): CombatId {
  * plus la partition est facile et plus le seuil de victoire est bas.
  * La série durcit tout, même si tu es bien plus fort que le voleur :
  *   partition au moins niveau 1 dès 3 victoires d'affilée, niveau 2 dès 5 ;
- *   précision exigée au moins 60 % dès 4 victoires, 70 % dès 6.
+ *   précision exigée au moins 60 % dès 4 victoires, 65 % dès 6 (jamais plus de 85 %).
  * Les boss ont leurs propres réglages (les plus durs du jeu).
  */
 export function fightSetup(s: State) {
   const t = s.thief!;
-  if (t.boss) { const b = BOSSES[t.boss]; return { style: fightStyle(s), chartLevel: 4, required: b.required, notes: b.notes }; }
+  if (t.boss) {
+    const b = BOSSES[t.boss];
+    const bonus = fighterLevel(s) > 0 ? BOSS_POWER_BONUS * (fightPower(s) / MAX_FIGHT_POWER) : 0;
+    return { style: fightStyle(s), chartLevel: b.chart, required: b.required - bonus, notes: b.notes };
+  }
   const gap = t.level - fighterLevel(s); // positif : le voleur est plus fort que toi
-  const reqFloor = s.streak >= 6 ? 0.7 : s.streak >= 4 ? 0.6 : 0.45;
+  const reqFloor = s.streak >= 6 ? 0.65 : s.streak >= 4 ? 0.6 : 0.45;
   const chartFloor = s.streak >= 5 ? 2 : s.streak >= 3 ? 1 : 0;
   return {
     style: fightStyle(s),
     chartLevel: clamp(Math.max(Math.round(1 + gap * 0.75), chartFloor), 0, 4),
-    required: clamp(0.62 + 0.07 * gap, reqFloor, 0.92),
+    required: clamp(0.6 + 0.06 * gap, reqFloor, 0.85),
     notes: 6 + 2 * Math.min(t.level, 7),
   };
 }
@@ -536,13 +545,13 @@ export function fairBet(s: State, bet: number): boolean {
   return true;
 }
 
-/** Fin de partie : gain = mise × multiplicateur (×3 pour 6 boîtes, ×1,5 pour 5, remboursé pour 4). */
+/** Fin de partie : gain = mise × multiplicateur (×2 pour 6 boîtes, moitié de la mise pour 5). */
 export function fairSettle(s: State, bet: number, knocked: number, mult: number): number {
   const gain = Math.round(bet * mult);
   s.money += gain;
   s.fair.net += gain;
   if (mult > 1) s.fair.won += 1;
-  say(s, mult > 1 ? `Chamboule-tout : ${knocked} boîtes, +${gain} € !` : mult === 1 ? 'Chamboule-tout : mise remboursée.' : `Chamboule-tout : perdu (${bet} €).`, mult > 1 ? 'good' : mult === 1 ? 'info' : 'bad');
+  say(s, mult > 1 ? `Chamboule-tout : ${knocked} boîtes, +${gain} € !` : mult > 0 ? `Chamboule-tout : ${knocked} boîtes, ${gain} € récupérés.` : `Chamboule-tout : perdu (${bet} €).`, mult > 1 ? 'good' : mult > 0 ? 'info' : 'bad');
   return gain;
 }
 

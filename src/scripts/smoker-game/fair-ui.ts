@@ -109,7 +109,7 @@ export function setupFair(host: FairHost) {
     $('[data-fair-balls]').innerHTML = Array.from({ length: BALLS }, (_, i) => `<i class="${i < balls ? 'on' : ''}"></i>`).join('');
     $('[data-fair-down]').textContent = `${knocked()} / ${STACK.length}`;
     const m = payout(knocked());
-    $('[data-fair-gain]').textContent = m ? `gain actuel : ×${String(m).replace('.', ',')}` : 'pas encore de gain';
+    $('[data-fair-gain]').textContent = m ? `gain actuel : ×${String(m).replace('.', ',')}` : 'rien pour l’instant';
   }
 
   /* ---------- Lancer ---------- */
@@ -135,14 +135,14 @@ export function setupFair(host: FairHost) {
     const k = knocked();
     const mult = payout(k);
     const gain = fairSettle(s, bet, k, mult);
-    fair().sfx(mult > 1 ? 'win' : mult === 1 ? 'clang' : 'lose');
+    fair().sfx(mult > 1 ? 'win' : mult > 0 ? 'clang' : 'lose');
     playing = false;
     setTimeout(() => {
       hud.hidden = true; result.hidden = false;
       result.innerHTML = `
         <p class="eyebrow">${k} boîte${k > 1 ? 's' : ''} sur ${STACK.length} · mise ${bet} €</p>
-        <h3>${mult > 1 ? `Gagné : +${gain} € !` : mult === 1 ? 'Mise remboursée' : 'Perdu !'}</h3>
-        <p>${mult >= 2.5 ? 'Tout est par terre. Le forain te regarde de travers.' : mult === 1 ? 'Une boîte résiste : mise remboursée. On remet ça ?' : 'Le forain empoche ta mise avec un grand sourire.'}</p>
+        <h3>${mult > 1 ? `Gagné : +${gain} € !` : mult > 0 ? `${gain} € récupérés` : 'Perdu !'}</h3>
+        <p>${mult >= 2 ? 'Tout est par terre. Le forain te regarde de travers.' : mult > 0 ? 'Une boîte résiste : le forain te rend la moitié. On remet ça ?' : 'Le forain empoche ta mise avec un grand sourire.'}</p>
         <div class="game-actions">
           <button type="button" class="btn btn-primary" data-fair-play="${lastBet}" ${s.money < lastBet ? 'disabled' : ''}>Rejouer · ${lastBet} €</button>
           <button type="button" class="btn btn-ghost" data-fair-change>Changer la mise</button>
@@ -218,7 +218,7 @@ export function setupFair(host: FairHost) {
 
   // Règles affichées une fois pour toutes
   $('[data-fair-rules]').innerHTML = `${BALLS} balles pour faire tomber les ${STACK.length} boîtes. ` +
-    Object.entries(PAYOUT).sort((a, b) => Number(b[0]) - Number(a[0])).map(([n, m]) => `${n} boîtes : ${m === 1 ? 'mise remboursée' : `×${String(m).replace('.', ',')}`}`).join(' · ') +
+    Object.entries(PAYOUT).sort((a, b) => Number(b[0]) - Number(a[0])).map(([n, m]) => `${n} boîtes : ${m === 1 ? 'mise remboursée' : m === 0.5 ? 'moitié de la mise' : `×${String(m).replace('.', ',')}`}`).join(' · ') +
     ' · moins : perdu. Vise, <strong>maintiens</strong> pour la puissance, <strong>relâche dans la zone verte</strong>.';
 
   return { open: show, close: hide, isOpen: () => open };

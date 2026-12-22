@@ -74,7 +74,7 @@ export class Fair {
       c.strokeStyle = '#ff6300'; c.lineWidth = 8; c.strokeRect(6, 6, 500, 116);
       c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.font = '800 66px "Barlow Condensed", Arial Narrow, sans-serif';
       c.fillText('CHAMBOULE-TOUT', 256, 76);
-      c.fillStyle = '#f1e4c8'; c.font = '600 24px "Barlow Condensed", Arial Narrow, sans-serif'; c.fillText('3 BALLES · 6 BOÎTES · TOUT PAR TERRE : ×2,5', 256, 108);
+      c.fillStyle = '#f1e4c8'; c.font = '600 24px "Barlow Condensed", Arial Narrow, sans-serif'; c.fillText('3 BALLES · 6 BOÎTES · TOUT PAR TERRE : ×2', 256, 108);
     });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshStandardMaterial({ map: sign, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: 0.35 }));
     board.position.set(0, 2.75, -4.25);

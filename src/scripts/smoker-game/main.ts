@@ -8,7 +8,7 @@ import {
 import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
 import { setupFair } from './fair-ui';
-import { BOSSES, COMBAT, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
+import { BOSSES, BOSS_POWER_BONUS, COMBAT, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
 export type GameApi = ReturnType<typeof start>;
@@ -474,7 +474,7 @@ function start(root: HTMLElement) {
             ${r.id === 'bombe' && s.nukeReady ? '<button type="button" class="btn btn-primary btn-sm" data-act="nuke">☢ Lancer la bombe</button>' : ''}
             </div></li>`;
         }).join('')}</ol>
-        <p class="ctree-intro">Les boss : ${[8, 9, 10].map((b) => `<strong>${BOSSES[b].name}</strong> (${b}ᵉ victoire, ${Math.round(BOSSES[b].required * 100)} % de précision)`).join(', ')}.</p>`);
+        <p class="ctree-intro">Les boss : ${[8, 9, 10].map((b) => `<strong>${BOSSES[b].name}</strong> (${b}ᵉ victoire, ${Math.round((BOSSES[b].required - BOSS_POWER_BONUS) * 100)} à ${Math.round(BOSSES[b].required * 100)} % de précision selon ta puissance)`).join(', ')}.</p>`);
     }
     root.querySelectorAll<HTMLElement>('[data-tree-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.treeTab === treeTab)));
     if (ctree.closest('dialog')!.open && treeTab === 'combat') {

@@ -108,10 +108,10 @@ export const MIN_GAP_RADII = 2.35;
 export function difficulty(level: number) {
   const L = clamp(level, 0, 4);
   return {
-    bpm: 92 + 10 * L,
-    approach: Math.max(0.55, 1.25 - 0.15 * L),
+    bpm: Math.round(92 + 6.5 * L),
+    approach: Math.max(0.8, 1.25 - 0.11 * L),
     radius: Math.max(0.062, 0.088 - 0.0065 * L),
-    windows: { perfect: 0.055 - 0.004 * L, good: 0.105 - 0.007 * L, ok: 0.155 - 0.01 * L },
+    windows: { perfect: 0.075 - 0.004 * L, good: 0.135 - 0.006 * L, ok: 0.19 - 0.007 * L },
     count: 12 + 4 * L,
   };
 }

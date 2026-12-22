@@ -99,6 +99,6 @@ export function resolveThrow(standing: boolean[], hitX: number, hitY: number, po
 /* ---------- Gains ---------- */
 
 export const BETS = [10, 50, 100, 250, 500, 1000];
-/** Multiplicateur selon le nombre de boîtes tombées (sur 6). */
-export const PAYOUT: Record<number, number> = { 6: 2.5, 5: 1 };
+/** Multiplicateur selon le nombre de boîtes tombées (sur 6) : le forain gagne en moyenne, seul un très bon joueur s'en sort. */
+export const PAYOUT: Record<number, number> = { 6: 2, 5: 0.5 };
 export const payout = (knocked: number) => PAYOUT[knocked] ?? 0;

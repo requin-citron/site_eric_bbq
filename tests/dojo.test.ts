@@ -227,6 +227,17 @@ describe('partition (jeu de rythme)', () => {
   });
 });
 
+describe('tolérance des notes', () => {
+  it('même au niveau le plus dur, les fenêtres restent jouables', () => {
+    const d = difficulty(4);
+    expect(d.bpm).toBeLessThanOrEqual(120);
+    expect(d.approach).toBeGreaterThanOrEqual(0.8);
+    expect(d.windows.perfect).toBeGreaterThanOrEqual(0.055);
+    expect(d.windows.good).toBeGreaterThanOrEqual(0.1);
+    expect(d.windows.ok).toBeGreaterThanOrEqual(0.15);
+  });
+});
+
 describe('jugement et notes', () => {
   const w = difficulty(0).windows;
   it('parfait, bien, ok, raté selon l’écart au temps (avance ou retard)', () => {

@@ -88,7 +88,7 @@ describe('série', () => {
     expect(hard.required).toBeGreaterThanOrEqual(0.6);
     expect(hard.chartLevel).toBeGreaterThanOrEqual(2);
     s.streak = 6;
-    expect(G.fightSetup(s).required).toBeGreaterThanOrEqual(0.7);
+    expect(G.fightSetup(s).required).toBeGreaterThanOrEqual(0.65);
     expect(hard.required).toBeGreaterThan(easy.required);
     expect(hard.chartLevel).toBeGreaterThan(easy.chartLevel);
   });
@@ -108,25 +108,32 @@ describe('boss et bombe', () => {
     expect(last.name).toContain('U.R.S.S.A.F.');
   });
 
-  it('les boss sont durs : partition maximale, 80 à 90 % de précision, combats longs', () => {
-    const s = phase2();
+  it('les boss suivent la puissance de combat : de 78–86 % à puissance 0, jusqu’à 62–70 % au maximum', () => {
+    const weak = phase2(false);            // aucune discipline
+    const strong = phase2(true);           // tout au niveau 5
+    const expected: Record<number, [number, number, number]> = { 8: [3, 0.78, 0.62], 9: [3, 0.82, 0.66], 10: [4, 0.86, 0.70] };
     for (const b of [8, 9, 10]) {
-      s.streak = b - 1;
-      G.spawnThief(s);
-      const f = G.fightSetup(s);
-      expect(f.chartLevel).toBe(4);
-      expect(f.required).toBeGreaterThanOrEqual(0.8);
-      expect(f.notes).toBeGreaterThanOrEqual(20);
-      s.thief = null;
+      for (const s of [weak, strong]) { s.streak = b - 1; s.thief = null; G.spawnThief(s); }
+      const fw = G.fightSetup(weak), fs = G.fightSetup(strong);
+      expect(fw.chartLevel).toBe(expected[b][0]);
+      expect(fw.required).toBeCloseTo(expected[b][1], 5);
+      expect(fs.required).toBeCloseTo(expected[b][2], 5);
+      expect(fs.notes).toBeGreaterThanOrEqual(16);
     }
-    expect(G.BOSSES[10].required).toBe(0.9);
   });
 
-  it('un boss battu de justesse ne suffit pas (89 % contre l’U.R.S.S.A.F.)', () => {
+  it('l’U.R.S.S.A.F. reste le boss le plus dur', () => {
+    const s = phase2();
+    const req = (b: number) => { s.streak = b - 1; s.thief = null; G.spawnThief(s); return G.fightSetup(s).required; };
+    expect(req(10)).toBeGreaterThan(req(9));
+    expect(req(9)).toBeGreaterThan(req(8));
+  });
+
+  it('un boss battu de justesse ne suffit pas (69 % contre l’U.R.S.S.A.F., puissance max)', () => {
     const s = phase2();
     s.streak = 9;
     G.spawnThief(s);
-    expect(G.resolveFight(s, 0.89).won).toBe(false);
+    expect(G.resolveFight(s, 0.69).won).toBe(false);
     expect(s.streak).toBe(0);
     expect(s.nukeReady).toBe(false);
   });

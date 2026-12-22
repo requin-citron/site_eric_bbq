@@ -4,7 +4,7 @@ import { brand } from '../../data/site';
 const cta = brand.cta;
 const path = Astro.url.pathname;
 ---
-<header class="site-header">
+<header class="site-header" data-site-header>
   <a class="brand" href="/">
     <Image src={brand.logo} alt="" class="brand-logo" width={56} height={56} densities={[1, 2]} loading="eager" />
     <span class="brand-text">
@@ -12,8 +12,31 @@ const path = Astro.url.pathname;
       <span class="brand-sub">{brand.tagline}</span>
     </span>
   </a>
-  <nav class="nav" aria-label="Navigation principale">
+  <nav class="nav" id="site-nav" aria-label="Navigation principale">
     {brand.nav.map((item) => <a href={item.href} aria-current={item.href === path ? 'page' : undefined}>{item.label}</a>)}
   </nav>
-  <a class="btn btn-primary btn-sm" href={cta.href} aria-current={cta.href === path ? 'page' : undefined}>{cta.label}</a>
+  <a class="btn btn-primary btn-sm header-cta" href={cta.href} aria-current={cta.href === path ? 'page' : undefined}>{cta.label}</a>
+  <button type="button" class="nav-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="Ouvrir le menu">
+    <span class="nav-toggle-bar" aria-hidden="true"></span>
+    <span class="nav-toggle-bar" aria-hidden="true"></span>
+    <span class="nav-toggle-bar" aria-hidden="true"></span>
+  </button>
 </header>
+
+<script>
+  // Menu hamburger (mobile) : ouverture/fermeture, fermeture au clic sur un lien et avec Échap.
+  for (const header of document.querySelectorAll<HTMLElement>('[data-site-header]')) {
+    const toggle = header.querySelector<HTMLButtonElement>('.nav-toggle');
+    if (!toggle) continue;
+    const setOpen = (open: boolean) => {
+      header.classList.toggle('is-open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+    };
+    toggle.addEventListener('click', () => setOpen(!header.classList.contains('is-open')));
+    header.querySelectorAll('.nav a').forEach((a) => a.addEventListener('click', () => setOpen(false)));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && header.classList.contains('is-open')) { setOpen(false); toggle.focus(); }
+    });
+  }
+</script>

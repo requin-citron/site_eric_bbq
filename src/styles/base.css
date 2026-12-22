@@ -122,7 +122,30 @@ p { text-wrap: pretty; }
 .nav { display: flex; gap: 28px; margin-left: auto; }
 .nav a { text-decoration: none; font-family: var(--font-label); font-size: .82rem; letter-spacing: .1em; text-transform: uppercase; }
 .nav a:hover { color: var(--accent); }
-@media (max-width: 860px) { .nav { display: none; } .site-header .btn { margin-left: auto; } }
+.nav-toggle { display: none; }
+@media (max-width: 860px) {
+  .site-header { position: relative; z-index: 50; gap: 12px; }
+  .header-cta { margin-left: auto; }
+  .nav-toggle {
+    display: inline-grid; align-content: center; gap: 5px; flex: none;
+    width: 44px; height: 44px; padding: 0 11px;
+    background: none; border: 1.5px solid var(--line); border-radius: var(--radius); color: var(--ink); cursor: pointer;
+  }
+  .nav-toggle-bar { display: block; height: 2px; background: currentColor; transition: transform .25s ease, opacity .2s ease; }
+  .is-open .nav-toggle { border-color: var(--accent); color: var(--accent); }
+  .is-open .nav-toggle-bar:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .is-open .nav-toggle-bar:nth-child(2) { opacity: 0; }
+  .is-open .nav-toggle-bar:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .nav {
+    display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0;
+    flex-direction: column; gap: 0; padding: 8px var(--gutter) 20px;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+    box-shadow: 0 24px 40px -20px rgba(0,0,0,.6);
+  }
+  .is-open .nav { display: flex; }
+  .nav a { padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 1rem; }
+  .nav a:last-child { border-bottom: 0; }
+}
 @media (max-width: 420px) { .brand-sub { display: none; } }
 
 /* --- Hero -------------------------------------------------------------- */

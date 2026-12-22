@@ -39,16 +39,19 @@ const { saveKey } = Astro.props;
       <header class="dojo-bar">
         <strong>Dojo du Cochon Fumé</strong>
         <span class="dojo-money" data-dojo-money></span>
+        <button type="button" class="dojo-mute" data-dojo-mute aria-label="Couper le son" aria-pressed="false">🔊</button>
         <button type="button" class="btn btn-ghost btn-sm" data-dojo-exit>Retour au fumoir</button>
       </header>
       <div class="dojo-panel" data-dojo-menu></div>
-      <div class="dojo-qte" data-dojo-qte hidden>
-        <p class="qte-move" data-qte-move></p>
-        <div class="qte-key" data-qte-key></div>
-        <p class="qte-feedback" data-qte-feedback></p>
-        <p class="qte-dots" data-qte-dots></p>
-        <div class="qte-pad" data-qte-pad></div>
-        <p class="qte-help">Flèches, ZQSD ou WASD. Sur téléphone, le pavé.</p>
+      <div class="dojo-lesson" data-dojo-lesson hidden>
+        <div class="lb lb-top"><div class="lb-progress"><span data-hud-progress></span></div></div>
+        <canvas class="dojo-canvas" data-dojo-canvas></canvas>
+        <div class="hud-score"><strong data-hud-score>0</strong><span data-hud-acc>100,00 %</span></div>
+        <div class="hud-combo" data-hud-combo></div>
+        <div class="hud-title" data-hud-title></div>
+        <div class="hud-count" data-hud-count></div>
+        <div class="hud-flash" data-hud-flash></div>
+        <div class="lb lb-bot"><p class="hud-move" data-hud-move></p><p class="hud-help">Flèche indiquée (ou ZQSD / WASD) quand l’anneau se referme · clic ou tape sur le cercle · Échap : abandonner</p></div>
       </div>
       <div class="dojo-panel dojo-result" data-dojo-result hidden></div>
     </div>

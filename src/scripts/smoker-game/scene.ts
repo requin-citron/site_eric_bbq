@@ -615,7 +615,7 @@ export class SmokerScene {
 
   update(s: State, dt: number, t: number) {
     if (this.mode === 'dojo' && this.dojo) {
-      this.dojo.update(dt, t);
+      this.dojo.update(dt);
       this.composer.render();
       return;
     }

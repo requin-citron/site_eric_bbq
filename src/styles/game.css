@@ -345,3 +345,61 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 
 .gd-body[hidden], .tree[hidden] { display: none; }
 .ctree-node::before { display: none; }
+
+/* ---------- Dojo : cours façon jeu de rythme ---------- */
+.dojo-mute { width: 36px; height: 32px; background: none; border: 1px solid var(--line); color: var(--ink); cursor: pointer; font-size: 1rem; }
+.dojo-diff { margin: 0; font-family: var(--font-label); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.dojo-diff span { color: var(--accent); letter-spacing: .15em; }
+.dojo.is-lesson .dojo-bar { display: none; }
+.dojo-lesson { position: absolute; inset: 0; overflow: hidden; }
+.dojo-lesson[hidden] { display: none; }
+.dojo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+/* Bandes cinéma */
+.lb { position: absolute; left: 0; right: 0; height: 11%; background: #000; z-index: 2; pointer-events: none; animation: lb-in .6s cubic-bezier(.2,.8,.2,1) both; }
+.lb-top { top: 0; transform-origin: top; }
+.lb-bot { bottom: 0; transform-origin: bottom; display: grid; place-content: center; text-align: center; gap: 2px; }
+@keyframes lb-in { from { transform: scaleY(0); } }
+.lb-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.08); }
+.lb-progress span { display: block; height: 100%; background: var(--accent); }
+.hud-move { margin: 0; font-family: var(--font-display); font-size: clamp(1.1rem, 2.6vw, 1.8rem); font-style: italic; text-transform: uppercase; letter-spacing: .04em; color: #fff; }
+.hud-move.is-on { animation: move-in .35s cubic-bezier(.2,.8,.2,1); }
+@keyframes move-in { from { opacity: 0; transform: translateX(-18px); letter-spacing: .3em; } }
+.hud-help { margin: 0; font-size: .7rem; color: rgba(255,255,255,.45); }
+.hud-score { position: absolute; top: calc(11% + 10px); right: 14px; z-index: 3; text-align: right; pointer-events: none; font-family: var(--font-display); text-shadow: 0 2px 10px #000; }
+.hud-score strong { display: block; font-size: clamp(1.4rem, 3vw, 2.2rem); color: #fff; font-variant-numeric: tabular-nums; }
+.hud-score span { font-size: 1rem; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
+.hud-combo { position: absolute; left: 16px; bottom: calc(11% + 10px); z-index: 3; pointer-events: none; font-family: var(--font-display); font-size: clamp(2.2rem, 6vw, 4rem); font-weight: 800; color: #fff; text-shadow: 0 3px 14px #000; }
+.hud-combo.bump { animation: bump .18s ease-out; }
+@keyframes bump { from { transform: scale(1.25); } }
+.hud-title { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 3; display: grid; text-align: center; pointer-events: none; opacity: 0; }
+.hud-title.is-on { animation: title 2.6s cubic-bezier(.2,.8,.2,1) both; }
+.hud-title span { font-family: var(--font-label); text-transform: uppercase; letter-spacing: .3em; color: var(--accent); font-size: .85rem; }
+.hud-title strong { font-family: var(--font-display); font-size: clamp(2.4rem, 7vw, 5rem); text-transform: uppercase; color: #fff; line-height: 1; text-shadow: 0 4px 24px #000; }
+.hud-title em { font-style: normal; color: rgba(255,255,255,.75); font-size: .95rem; }
+@keyframes title { 0% { opacity: 0; letter-spacing: .4em; } 15% { opacity: 1; letter-spacing: 0; } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%); } }
+.hud-count { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); z-index: 3; pointer-events: none; font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3.6rem); font-weight: 800; color: var(--accent); text-shadow: 0 3px 16px #000; }
+.hud-flash { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: #fff; opacity: 0; }
+.hud-flash.is-on { animation: hflash .5s ease-out; }
+@keyframes hflash { 0% { opacity: .85; } 100% { opacity: 0; } }
+/* Résultats */
+.dojo-result { display: flex; gap: 20px; align-items: center; text-align: left; }
+.dojo-result .game-actions { justify-content: flex-start; }
+.res-grade { flex: none; width: 120px; text-align: center; font-family: var(--font-display); font-size: 7rem; font-weight: 800; line-height: 1; animation: grade-in .6s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes grade-in { from { transform: scale(2.2) rotate(-12deg); opacity: 0; } }
+.res-grade[data-grade="S"] { color: #ffd34d; text-shadow: 0 0 30px rgba(255,211,77,.6); }
+.res-grade[data-grade="A"] { color: #8fe07a; }
+.res-grade[data-grade="B"] { color: #7ab8ff; }
+.res-grade[data-grade="C"] { color: #c79bff; }
+.res-grade[data-grade="D"] { color: #ff5a3c; }
+.res-body h3 { display: flex; align-items: center; gap: 10px; }
+.res-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 12px; padding: 0; font-family: var(--font-label); font-size: .8rem; }
+.res-counts li { display: flex; gap: 6px; }
+.dojo-belt { display: inline-block; width: 44px; height: 12px; border: 1px solid rgba(255,255,255,.3); }
+@media (max-width: 860px) {
+  .dojo-result { flex-direction: column; text-align: center; }
+  .dojo-result .game-actions { justify-content: center; }
+  .res-grade { font-size: 5rem; width: auto; }
+  .res-body h3 { justify-content: center; }
+  .res-counts { justify-content: center; }
+  .hud-help { display: none; }
+}

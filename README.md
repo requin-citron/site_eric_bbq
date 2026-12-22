@@ -62,7 +62,7 @@ Les tests ([Vitest](https://vitest.dev)) sont dans `tests/` :
 | `tests/save.test.ts`        | Sauvegarde localStorage, anciennes sauvegardes, historique pour remonter le temps |
 | `tests/regression.test.ts`  | Non-régression : des joueurs automatiques doivent finir la partie en moins d’une heure ; constantes d’équilibrage et déroulé d’une journée de référence figés dans `tests/__snapshots__/` |
 | `tests/dev-tools.test.ts`   | Chaque outil et chaque scénario du banc de test `/dev/` fonctionne |
-| `tests/dojo.test.ts`        | Voie du combattant : second arbre, inscriptions, cours, niveaux, QTE, touches ZQSD/WASD/flèches |
+| `tests/dojo.test.ts`        | Voie du combattant : second arbre, inscriptions, cours, niveaux ; partitions de rythme (tempo, densité, difficulté croissante, finisher), jugement, précision, lettres, animations de chaque technique |
 
 Si un test de `regression.test.ts` casse après un changement d’équilibrage voulu, relis le diff affiché, puis lance `npm run test:update` et commite les fichiers `.snap` mis à jour.
 
@@ -86,7 +86,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 | Widgets (composants)                  | `src/components/widgets/`                   |
 | Pages                                 | `src/pages/`                                |
 | Jeu : composant de page              | `src/components/game/Game.astro`            |
-| Jeu : simulation / 3D / interface     | `src/scripts/smoker-game/` (`game.ts`, `scene.ts`, `main.ts`, `save.ts` pour la sauvegarde localStorage, `decor.ts` pour la place du village, `dojo.ts` / `dojo-ui.ts` / `dojo-lessons.ts` pour le dojo et ses QTE), style `src/styles/game.css` |
+| Jeu : simulation / 3D / interface     | `src/scripts/smoker-game/` (`game.ts`, `scene.ts`, `main.ts`, `save.ts` pour la sauvegarde localStorage, `decor.ts` pour la place du village, dojo : `dojo-lessons.ts` partitions et jugement, `dojo-rig.ts` combattants articulés, `dojo-clips.ts` techniques en images-clés, `dojo.ts` mise en scène, `dojo-audio.ts` musique et bruitages, `dojo-ui.ts` écran et notes), style `src/styles/game.css` |
 
 > ⚠ L’e-mail de contact est provisoire (`eric@exemple.fr`). Il faut le remplacer dans `src/data/site.ts` (constante `email`) avant la mise en ligne.
 

@@ -1,164 +1,29 @@
-// Le dojo en 3D : une salle à part, deux combattants articulés et un sensei.
+// Le dojo en 3D : la salle, les combattants et la mise en scène (caméra, lumières, effets).
 import * as THREE from 'three';
 import type { CombatId } from './game';
-import type { Anim, Reaction } from './dojo-lessons';
+import type { Judgement, Note, Chart } from './dojo-lessons';
+import { Fighter, type Look } from './dojo-rig';
+import { BOW, MOVES_3D, NOD, REACTIONS, STANCES, missClip, type Move3D, type Shot } from './dojo-clips';
 
-/* ---------- Combattant articulé ---------- */
+export const BELTS = [0xf2efe8, 0xf2efe8, 0x1f5fbf, 0x6b2fa0, 0x6b3f1f, 0x111111];
+export type Sfx = 'strike' | 'heavy' | 'slam' | 'tap' | 'whoosh' | 'gong';
 
-// Une pose = angles des articulations (radians) et position du corps.
-// Repère local : le combattant regarde vers +z. Angle x négatif = membre levé vers l'avant.
-const JOINTS = ['y', 'z', 'rx', 'ry', 'lShX', 'lShZ', 'lEl', 'rShX', 'rShZ', 'rEl', 'lHipX', 'lHipZ', 'lKnee', 'rHipX', 'rHipZ', 'rKnee'] as const;
-type Joint = typeof JOINTS[number];
-export type Pose = Partial<Record<Joint, number>>;
-type Full = Record<Joint, number>;
-
-const STANCE: Full = {
-  y: 0, z: 0, rx: 0.05, ry: 0,
-  lShX: -0.55, lShZ: 0.15, lEl: -2.1, rShX: -0.45, rShZ: -0.15, rEl: -2.2,
-  lHipX: -0.25, lHipZ: 0.08, lKnee: 0.35, rHipX: 0.2, rHipZ: -0.08, rKnee: 0.3,
+const SKIN = 0xc99a78;
+const LOOKS: Record<CombatId, { player: Look; partner: Look }> = {
+  bjj: {
+    player: { skin: SKIN, top: 0xf1eee6, bottom: 0xf1eee6, belt: 0xf2efe8, glove: SKIN, hair: 0x2b1d14, gi: true, gloves: false, mongkol: false, shorts: false },
+    partner: { skin: 0xb58b6c, top: 0x23458f, bottom: 0x23458f, belt: 0x6b2fa0, glove: 0xb58b6c, hair: 0x8a6a3a, gi: true, gloves: false, mongkol: false, shorts: false },
+  },
+  muay: {
+    player: { skin: SKIN, top: SKIN, bottom: 0xb3261e, belt: 0xd9b23a, glove: 0xb3261e, hair: 0x2b1d14, gi: false, gloves: true, mongkol: true, shorts: true },
+    partner: { skin: 0xb58b6c, top: 0xb58b6c, bottom: 0x1f4e9a, belt: 0xd9b23a, glove: 0x1f4e9a, hair: 0x8a6a3a, gi: false, gloves: true, mongkol: false, shorts: true },
+  },
+  mma: {
+    player: { skin: SKIN, top: SKIN, bottom: 0x18181b, belt: 0xff6300, glove: 0x18181b, hair: 0x2b1d14, gi: false, gloves: true, mongkol: false, shorts: true },
+    partner: { skin: 0xb58b6c, top: 0xb58b6c, bottom: 0x7a1f1a, belt: 0x7a1f1a, glove: 0x7a1f1a, hair: 0x8a6a3a, gi: false, gloves: true, mongkol: false, shorts: true },
+  },
 };
-const RELAXED: Pose = { lShX: 0, lShZ: 0.1, lEl: -0.2, rShX: 0, rShZ: -0.1, rEl: -0.2, lHipX: 0, lKnee: 0, rHipX: 0, rKnee: 0, rx: 0 };
-
-interface Key { pose: Full; d: number }
-const full = (p: Pose): Full => ({ ...STANCE, ...p });
-const ease = (t: number) => t * t * (3 - 2 * t);
-
-class Fighter {
-  readonly root = new THREE.Group();
-  private body = new THREE.Group();
-  private j: Record<string, THREE.Group> = {};
-  private cur: Full = { ...STANCE };
-  private from: Full = { ...STANCE };
-  private queue: Key[] = [];
-  private t = 0;
-  rest: Full = { ...STANCE };
-  readonly mats = {
-    skin: new THREE.MeshStandardMaterial({ color: 0xc89a7a, roughness: 0.7 }),
-    top: new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.9 }),
-    sleeve: new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.9 }),
-    thigh: new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.9 }),
-    shin: new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.9 }),
-    glove: new THREE.MeshStandardMaterial({ color: 0xc89a7a, roughness: 0.6 }),
-    belt: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }),
-    hair: new THREE.MeshStandardMaterial({ color: 0x2b1d14, roughness: 1 }),
-  };
-
-  constructor() {
-    const m = this.mats;
-    const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, y = 0) => {
-      const o = new THREE.Mesh(geo, mat); o.position.y = y; o.castShadow = true; return o;
-    };
-    this.root.add(this.body);
-    this.body.position.y = 0.92; // hanches
-    const torso = mesh(new THREE.CapsuleGeometry(0.2, 0.42, 4, 12), m.top, 0.33);
-    torso.scale.set(1.15, 1, 0.8);
-    const belt = mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.07, 16), m.belt, 0.05);
-    belt.scale.set(1.12, 1, 0.82);
-    const head = mesh(new THREE.SphereGeometry(0.14, 16, 12), m.skin, 0.83);
-    const hair = mesh(new THREE.SphereGeometry(0.145, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2.2), m.hair, 0.85);
-    this.body.add(torso, belt, head, hair);
-
-    const limb = (name: string, parent: THREE.Object3D, x: number, y: number, len: number, r: number, mat: THREE.Material) => {
-      const g = new THREE.Group();
-      g.position.set(x, y, 0);
-      const seg = mesh(new THREE.CapsuleGeometry(r, len - 2 * r, 4, 10), mat, -len / 2);
-      g.add(seg);
-      parent.add(g);
-      this.j[name] = g;
-      return g;
-    };
-    for (const side of ['l', 'r'] as const) {
-      const sx = side === 'l' ? 1 : -1;
-      const sh = limb(`${side}Sh`, this.body, 0.29 * sx, 0.6, 0.32, 0.065, m.top);
-      const el = limb(`${side}El`, sh, 0, -0.32, 0.3, 0.055, m.sleeve);
-      el.add(mesh(new THREE.SphereGeometry(0.075, 12, 10), m.glove, -0.32));
-      const hip = limb(`${side}Hip`, this.body, 0.11 * sx, -0.02, 0.45, 0.085, m.thigh);
-      const knee = limb(`${side}Knee`, hip, 0, -0.45, 0.45, 0.07, m.shin);
-      const foot = mesh(new THREE.BoxGeometry(0.1, 0.06, 0.22), m.skin, -0.47);
-      foot.position.z = 0.05;
-      knee.add(foot);
-    }
-    this.apply(this.cur);
-  }
-
-  /** Enchaîne des poses (durée en secondes), puis revient au repos. */
-  play(keys: { p: Pose; d: number }[], back = 0.3) {
-    this.from = { ...this.cur };
-    this.t = 0;
-    this.queue = [...keys.map((k) => ({ pose: { ...this.rest, ...k.p }, d: k.d })), { pose: { ...this.rest }, d: back }];
-  }
-
-  get busy() { return this.queue.length > 0; }
-
-  update(dt: number, time: number, phase: number) {
-    if (this.queue.length) {
-      this.t += dt;
-      const k = this.queue[0];
-      const a = ease(Math.min(1, this.t / k.d));
-      for (const n of JOINTS) this.cur[n] = this.from[n] + (k.pose[n] - this.from[n]) * a;
-      if (this.t >= k.d) { this.from = { ...k.pose }; this.queue.shift(); this.t = 0; }
-    } else {
-      // Respiration et petits pas sur place
-      for (const n of JOINTS) this.cur[n] += (this.rest[n] - this.cur[n]) * Math.min(1, dt * 8);
-    }
-    const bob = this.queue.length ? 0 : Math.sin(time * 4 + phase) * 0.015;
-    this.apply(this.cur, bob);
-  }
-
-  private apply(p: Full, bob = 0) {
-    this.body.position.set(0, 0.92 + p.y + bob, p.z);
-    this.body.rotation.set(p.rx, p.ry, 0);
-    this.j.lSh.rotation.set(p.lShX, 0, p.lShZ);
-    this.j.rSh.rotation.set(p.rShX, 0, p.rShZ);
-    this.j.lEl.rotation.x = p.lEl;
-    this.j.rEl.rotation.x = p.rEl;
-    this.j.lHip.rotation.set(p.lHipX, 0, p.lHipZ);
-    this.j.rHip.rotation.set(p.rHipX, 0, p.rHipZ);
-    this.j.lKnee.rotation.x = p.lKnee;
-    this.j.rKnee.rotation.x = p.rKnee;
-  }
-}
-
-/* ---------- Techniques (poses-clés) ---------- */
-
-type Keys = { p: Pose; d: number }[];
-const ANIMS: Record<Anim, Keys> = {
-  jab: [{ p: { rShX: -1.55, rShZ: 0, rEl: -0.1, ry: -0.3, lShX: -0.7 }, d: 0.1 }, { p: { rShX: -1.55, rShZ: 0, rEl: -0.1, ry: -0.3 }, d: 0.08 }],
-  cross: [{ p: { lShX: -1.55, lShZ: 0, lEl: -0.1, ry: 0.45, z: 0.12 }, d: 0.13 }, { p: { lShX: -1.55, lShZ: 0, lEl: -0.1, ry: 0.45, z: 0.12 }, d: 0.08 }],
-  kick: [{ p: { rHipX: -0.6, rHipZ: -0.9, rKnee: 1.6, ry: -0.4, rx: -0.15 }, d: 0.12 }, { p: { rHipX: -1.1, rHipZ: -1.0, rKnee: 0.15, ry: -0.9, rx: -0.25 }, d: 0.12 }],
-  highkick: [{ p: { rHipX: -0.8, rHipZ: -1.0, rKnee: 1.8, ry: -0.4, rx: -0.2 }, d: 0.12 }, { p: { rHipX: -1.7, rHipZ: -1.1, rKnee: 0.1, ry: -1.0, rx: -0.4 }, d: 0.14 }],
-  teep: [{ p: { rHipX: -1.0, rKnee: 1.7 }, d: 0.12 }, { p: { rHipX: -1.45, rKnee: 0, rx: -0.2 }, d: 0.1 }],
-  knee: [{ p: { lShX: -1.3, rShX: -1.3, lEl: -1.2, rEl: -1.2, z: 0.25 }, d: 0.12 }, { p: { lShX: -1.3, rShX: -1.3, lEl: -1.2, rEl: -1.2, z: 0.3, rHipX: -1.6, rKnee: 2.2, rx: 0.15 }, d: 0.12 }],
-  elbow: [{ p: { rShX: -1.2, rShZ: -0.9, rEl: -2.4, ry: -0.6, z: 0.15 }, d: 0.14 }, { p: { rShX: -1.3, rShZ: -0.4, rEl: -2.4, ry: 0.5, z: 0.2 }, d: 0.1 }],
-  takedown: [
-    { p: { y: -0.35, rx: 0.9, z: 0.3, lShX: -1.2, rShX: -1.2, lEl: -0.5, rEl: -0.5, lHipX: -0.9, lKnee: 1.6 }, d: 0.18 },
-    { p: { y: -0.35, rx: 0.9, z: 0.75, lShX: -1.2, rShX: -1.2, lEl: -0.5, rEl: -0.5, lHipX: -0.9, lKnee: 1.6 }, d: 0.15 },
-  ],
-  sprawl: [{ p: { rx: 0.7, y: -0.25, lHipX: 0.6, rHipX: 0.6, lKnee: 0.1, rKnee: 0.1, z: -0.15, lShX: -1.4, rShX: -1.4, lEl: -0.3, rEl: -0.3 }, d: 0.15 }],
-  gnp: [
-    { p: { y: -0.45, rx: 0.5, z: 0.55, lKnee: 2.2, rKnee: 2.2, lHipX: -0.6, rHipX: -0.6 }, d: 0.15 },
-    { p: { y: -0.45, rx: 0.5, z: 0.55, lKnee: 2.2, rKnee: 2.2, lHipX: -0.6, rHipX: -0.6, rShX: -2.6, rEl: -0.4 }, d: 0.1 },
-    { p: { y: -0.45, rx: 0.6, z: 0.55, lKnee: 2.2, rKnee: 2.2, lHipX: -0.6, rHipX: -0.6, rShX: -1.1, rEl: -0.2 }, d: 0.1 },
-  ],
-  guard: [{ p: { rx: -1.45, y: 0.12, lHipX: -1.4, rHipX: -1.4, lKnee: 1.2, rKnee: 1.2, lShX: -1.4, rShX: -1.4 }, d: 0.25 }, { p: { rx: -1.45, y: 0.12, lHipX: -1.6, rHipX: -1.6, lKnee: 1.4, rKnee: 1.4, lShX: -1.6, rShX: -1.6 }, d: 0.2 }],
-  sweep: [{ p: { rx: -1.45, y: 0.12, lHipX: -1.6, rHipX: -1.0, lKnee: 0.8, rKnee: 0.4 }, d: 0.2 }, { p: { rx: -1.45, y: 0.12, ry: 0.8, lHipX: -1.0, rHipX: -1.7 }, d: 0.15 }],
-  pass: [{ p: { y: -0.3, rx: 0.6, z: 0.4, ry: 0.7, lShX: -1.2, rShX: -1.2 }, d: 0.2 }, { p: { y: -0.35, rx: 0.7, z: 0.7, ry: 0.2, lShX: -1.3, rShX: -1.3 }, d: 0.15 }],
-  armbar: [{ p: { rx: -1.5, y: 0.1, ry: 0.5, z: 0.6, lHipX: -1.5, rHipX: -1.5, lKnee: 0.1, rKnee: 0.1, lShX: -2.6, rShX: -2.6, lEl: -0.2, rEl: -0.2 }, d: 0.3 }],
-  choke: [{ p: { z: 1.05, lShX: -1.5, lShZ: -0.9, lEl: -1.8, rShX: -1.5, rShZ: 0.9, rEl: -1.8 }, d: 0.3 }, { p: { z: 1.05, rx: -0.2, lShX: -1.5, lShZ: -1.0, lEl: -2.0, rShX: -1.5, rShZ: 1.0, rEl: -2.0 }, d: 0.2 }],
-};
-const STUMBLE: Keys = [{ p: { rx: 0.4, z: 0.15, lShX: -0.2, rShX: -0.2 }, d: 0.15 }];
-const REACTIONS: Record<Reaction | 'block', Keys> = {
-  hit: [{ p: { rx: -0.35, z: -0.3, ry: 0.3 }, d: 0.12 }],
-  fall: [{ p: { rx: -0.5, z: -0.3 }, d: 0.12 }, { p: { rx: -1.45, y: 0.12, z: -0.55, lHipX: -0.8, rHipX: -0.8, lShX: -2.5, rShX: -2.5 }, d: 0.25 }, { p: { rx: -1.45, y: 0.12, z: -0.55, lHipX: -0.8, rHipX: -0.8, lShX: -2.5, rShX: -2.5 }, d: 0.5 }],
-  tap: [
-    { p: { y: -0.45, lKnee: 2.2, rKnee: 2.2, lHipX: -0.6, rHipX: -0.6, rx: 0.3 }, d: 0.2 },
-    ...[0.6, 0.2, 0.6, 0.2, 0.6].map((z) => ({ p: { y: -0.45, lKnee: 2.2, rKnee: 2.2, lHipX: -0.6, rHipX: -0.6, rx: 0.3, rShX: -0.5, rShZ: -z, rEl: -0.3 }, d: 0.08 })),
-    { p: { y: -0.45, lKnee: 2.2, rKnee: 2.2, lHipX: -0.6, rHipX: -0.6, rx: 0.3 }, d: 0.3 },
-  ],
-  block: [{ p: { lShX: -1.2, lEl: -2.5, rShX: -1.2, rEl: -2.5, z: -0.05, rx: 0.15 }, d: 0.1 }, { p: { lShX: -1.2, lEl: -2.5, rShX: -1.2, rEl: -2.5, z: -0.05, rx: 0.15 }, d: 0.25 }],
-};
-
-/* ---------- La salle ---------- */
+const SENSEI: Look = { skin: 0xd2a684, top: 0x141414, bottom: 0x141414, belt: 0xb3261e, glove: 0xd2a684, hair: 0xdedede, gi: true, gloves: false, mongkol: false, shorts: false };
 
 function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
   const canvas = document.createElement('canvas');
@@ -169,161 +34,484 @@ function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
   return t;
 }
+const damp = (k: number, dt: number) => 1 - Math.exp(-k * dt);
 
-const OUTFITS: Record<CombatId, { top: number; sleeve: number; thigh: number; shin: number; glove: number; bare: boolean }> = {
-  bjj: { top: 0xf2efe8, sleeve: 0xf2efe8, thigh: 0xf2efe8, shin: 0xf2efe8, glove: 0xc89a7a, bare: false },
-  muay: { top: 0xc89a7a, sleeve: 0xc89a7a, thigh: 0xb3261e, shin: 0xc89a7a, glove: 0xb3261e, bare: true },
-  mma: { top: 0xc89a7a, sleeve: 0xc89a7a, thigh: 0x18181b, shin: 0xc89a7a, glove: 0x18181b, bare: true },
-};
-export const BELTS = [0xf2efe8, 0xf2efe8, 0x1f5fbf, 0x6b2fa0, 0x6b3f1f, 0x111111];
+interface Particle { s: THREE.Sprite; v: THREE.Vector3; life: number; max: number; size: number; grav: number; alive: boolean }
+interface Ring { m: THREE.Mesh; life: number; max: number; size: number; alive: boolean; flat: boolean }
+type ShotName = Shot | 'intro' | 'close' | 'outro';
 
 export class Dojo {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-  private player = new Fighter();
-  private partner = new Fighter();
-  private sensei = new Fighter();
+  readonly camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
+  player: Fighter;
+  partner: Fighter;
+  private sensei: Fighter;
+  /** Effets sonores (branchés par l'interface). */
+  onSfx: (k: Sfx) => void = () => {};
+  /** Flash blanc plein écran (finisher). */
+  onFlash: () => void = () => {};
+
+  private hemi: THREE.HemisphereLight;
+  private key: THREE.DirectionalLight;
+  private rim: THREE.DirectionalLight;
+  private spot: THREE.SpotLight;
   private lanterns: THREE.PointLight[] = [];
+  private lessonOn = false;
+
+  private shot: ShotName = 'wide';
+  private camPos = new THREE.Vector3(0.6, 2.2, 6.5);
+  private camLook = new THREE.Vector3(0, 1, 0);
+  private camFov = 42;
+  private focus = new THREE.Vector3();
+  private shake = 0;
+  private closeUntil = 0;
+  private clock = 0;
+  private shotCount = 0;
+
+  private hitStop = 0;
+  private slowmo = 0;
+
+  private sparks: Particle[] = [];
+  private dust: Particle[] = [];
+  private rings: Ring[] = [];
+
+  private active: { note: Note; m: Move3D; judged: Judgement | null; hitSeen: boolean; reacted: boolean } | null = null;
 
   constructor() {
     const s = this.scene;
-    s.background = new THREE.Color(0x120d0a);
-    s.fog = new THREE.Fog(0x120d0a, 12, 30);
-    s.add(new THREE.HemisphereLight(0xffe2c0, 0x2a1a10, 0.9));
-    const key = new THREE.DirectionalLight(0xfff0dc, 1.6);
-    key.position.set(3, 8, 5);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
-    s.add(key);
+    s.background = new THREE.Color(0x0d0907);
+    s.fog = new THREE.Fog(0x0d0907, 10, 26);
+    this.hemi = new THREE.HemisphereLight(0xffe2c0, 0x2a1a10, 0.85);
+    s.add(this.hemi);
+    this.key = new THREE.DirectionalLight(0xfff0dc, 1.5);
+    this.key.position.set(3, 8, 5);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.bias = -0.0005;
+    Object.assign(this.key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
+    s.add(this.key);
+    this.rim = new THREE.DirectionalLight(0x8fb4ff, 0);
+    this.rim.position.set(-2, 3, -6);
+    s.add(this.rim);
+    this.spot = new THREE.SpotLight(0xffd9a8, 0, 14, 0.55, 0.5, 1.2);
+    this.spot.position.set(0, 7, 1);
+    this.spot.target.position.set(0, 0, 0);
+    this.spot.castShadow = true;
+    this.spot.shadow.mapSize.set(1024, 1024);
+    s.add(this.spot, this.spot.target);
 
-    // Parquet
-    const planks = canvasTex(256, 256, (c) => {
-      for (let i = 0; i < 8; i++) { c.fillStyle = `hsl(28, 35%, ${22 + (i % 3) * 3}%)`; c.fillRect(0, i * 32, 256, 31); }
-      c.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 8; i++) c.fillRect((i * 97) % 256, i * 32, 2, 32);
-    }, [6, 6]);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: planks, roughness: 0.6 }));
+    this.buildRoom();
+    this.player = new Fighter(LOOKS.muay.player);
+    this.partner = new Fighter(LOOKS.muay.partner);
+    this.sensei = new Fighter(SENSEI);
+    this.sensei.place(-3.4, -2.6, 0.55);
+    this.sensei.setStance(STANCES.relax);
+    this.sensei.snap();
+    s.add(this.player.root, this.partner.root, this.sensei.root);
+    this.buildFx();
+    this.setDiscipline('muay', 0);
+  }
+
+  /* ---------- La salle ---------- */
+
+  private buildRoom() {
+    const s = this.scene;
+    const planks = canvasTex(512, 512, (c) => {
+      for (let i = 0; i < 16; i++) {
+        c.fillStyle = `hsl(26, 38%, ${19 + (i % 4) * 2.5}%)`; c.fillRect(0, i * 32, 512, 31);
+        c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect((i * 173) % 512, i * 32, 2, 32);
+        for (let g = 0; g < 30; g++) { c.fillStyle = `rgba(255,220,180,${Math.random() * 0.03})`; c.fillRect(Math.random() * 512, i * 32 + Math.random() * 30, 40 + Math.random() * 80, 1); }
+      }
+    }, [5, 5]);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshStandardMaterial({ map: planks, roughness: 0.45, metalness: 0.05 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     s.add(floor);
-    // Tatamis
-    const tatami = [new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.85 }), new THREE.MeshStandardMaterial({ color: 0x2c4f7a, roughness: 0.85 })];
-    for (let x = -4; x < 4; x++) for (let z = -3; z < 3; z++) {
-      const t = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.06, 0.98), tatami[Math.abs(x + z) % 2 === 0 && (x === -4 || x === 3 || z === -3 || z === 2) ? 0 : 1]);
+    const tatamiTex = (hex: string) => canvasTex(128, 128, (c) => {
+      c.fillStyle = hex; c.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 128; i += 4) { c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(0, i, 128, 2); }
+      c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 3; c.strokeRect(1, 1, 126, 126);
+    });
+    const green = new THREE.MeshStandardMaterial({ map: tatamiTex('#3e6a38'), roughness: 0.85 });
+    const blue = new THREE.MeshStandardMaterial({ map: tatamiTex('#2b4c78'), roughness: 0.85 });
+    for (let x = -5; x < 5; x++) for (let z = -4; z < 4; z++) {
+      const edge = x === -5 || x === 4 || z === -4 || z === 3;
+      const t = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 1), edge ? green : blue);
       t.position.set(x + 0.5, 0.03, z + 0.5);
       t.receiveShadow = true;
       s.add(t);
     }
-    // Murs en bois sombre avec shojis lumineux
-    const wood = new THREE.MeshStandardMaterial({ color: 0x3a2516, roughness: 0.8 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x33200f, roughness: 0.7 });
     const shoji = canvasTex(256, 256, (c) => {
-      c.fillStyle = '#f4e7c8'; c.fillRect(0, 0, 256, 256);
-      c.strokeStyle = '#3a2516'; c.lineWidth = 6;
-      for (let i = 0; i <= 4; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, 256); c.stroke(); c.beginPath(); c.moveTo(0, i * 64); c.lineTo(256, i * 64); c.stroke(); }
+      const g = c.createRadialGradient(128, 128, 20, 128, 128, 180);
+      g.addColorStop(0, '#fbeed2'); g.addColorStop(1, '#e8cf9f');
+      c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+      c.strokeStyle = '#2e1c0e'; c.lineWidth = 7;
+      for (let i = 0; i <= 4; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, 256); c.stroke(); }
+      for (let i = 0; i <= 6; i++) { c.beginPath(); c.moveTo(0, i * 42.6); c.lineTo(256, i * 42.6); c.stroke(); }
     });
-    const shojiMat = new THREE.MeshStandardMaterial({ map: shoji, emissive: 0xffd9a0, emissiveMap: shoji, emissiveIntensity: 0.55 });
+    const shojiMat = new THREE.MeshStandardMaterial({ map: shoji, emissive: 0xffd49a, emissiveMap: shoji, emissiveIntensity: 0.65 });
     const wall = (w: number, x: number, z: number, ry: number) => {
       const g = new THREE.Group();
       g.position.set(x, 0, z); g.rotation.y = ry;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(w, 4.2, 0.2), wood);
-      back.position.y = 2.1;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(w, 4.6, 0.25), wood);
+      back.position.y = 2.3;
+      back.receiveShadow = true;
       g.add(back);
-      for (let i = 0; i < Math.floor(w / 2.2); i++) {
-        const p = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.2), shojiMat);
-        p.position.set(-w / 2 + 1.3 + i * 2.2, 1.8, 0.11);
+      const n = Math.floor(w / 2.3);
+      for (let i = 0; i < n; i++) {
+        const px = -w / 2 + (w - n * 2.3) / 2 + 1.15 + i * 2.3;
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.5), shojiMat);
+        p.position.set(px, 1.75, 0.13);
         g.add(p);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.6, 0.2), wood);
+        post.position.set(px + 1.15, 2.3, 0.2);
+        g.add(post);
       }
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, 0.3), wood);
-      beam.position.set(0, 3.3, 0.15);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.28, 0.32), wood);
+      beam.position.set(0, 3.35, 0.2);
       g.add(beam);
       s.add(g);
     };
-    wall(14, 0, -5, 0); wall(10, -7, 0, Math.PI / 2); wall(10, 7, 0, -Math.PI / 2);
-    // Banderole du dojo
+    wall(15, 0, -5.2, 0); wall(11, -7.4, 0, Math.PI / 2); wall(11, 7.4, 0, -Math.PI / 2);
     const banner = canvasTex(512, 256, (c) => {
-      c.fillStyle = '#1a1a1a'; c.fillRect(0, 0, 512, 256);
-      c.strokeStyle = '#ff6300'; c.lineWidth = 10; c.strokeRect(10, 10, 492, 236);
+      c.fillStyle = '#141414'; c.fillRect(0, 0, 512, 256);
+      c.strokeStyle = '#ff6300'; c.lineWidth = 10; c.strokeRect(12, 12, 488, 232);
       c.fillStyle = '#f4e7c8'; c.textAlign = 'center';
       c.font = '800 130px "Barlow Condensed", Arial Narrow, sans-serif'; c.fillText('DOJO', 256, 145);
       c.fillStyle = '#ff6300'; c.font = '800 40px "Barlow Condensed", Arial Narrow, sans-serif';
-      c.fillText('DOJO DU COCHON FUMÉ', 256, 210);
+      c.fillText('DU COCHON FUMÉ', 256, 210);
     });
-    const ban = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), new THREE.MeshStandardMaterial({ map: banner, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: 0.25 }));
-    ban.position.set(0, 2.45, -4.85);
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.5), new THREE.MeshStandardMaterial({ map: banner, emissive: 0xffffff, emissiveMap: banner, emissiveIntensity: 0.3 }));
+    ban.position.set(0, 2.35, -4.84);
     s.add(ban);
-    // Sac de frappe
-    const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.3, 16), new THREE.MeshStandardMaterial({ color: 0x8c1d18, roughness: 0.6 }));
-    bag.position.set(5, 1.8, -3);
+    const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.9, 6, 18), new THREE.MeshStandardMaterial({ color: 0x8c1d18, roughness: 0.5 }));
+    bag.position.set(5.2, 1.75, -3.2);
     bag.castShadow = true;
     s.add(bag);
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.8 }));
-    chain.position.set(5, 3.15, -3);
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.9, roughness: 0.3 }));
+    chain.position.set(5.2, 3.0, -3.2);
     s.add(chain);
-    // Lanternes en papier
-    const lantern = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.3, 0.6) });
-    for (const [x, z] of [[-4, -2], [4, -2], [0, 2.5]]) {
-      const l = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), lantern);
-      l.scale.y = 1.3;
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.4), wood);
+    shelf.position.set(-4.2, 2.9, -4.95);
+    s.add(shelf);
+    for (let i = 0; i < 3; i++) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.3 }));
+      cup.position.set(-4.6 + i * 0.4, 3.0, -4.9);
+      s.add(cup);
+    }
+    const lantern = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.4, 0.6) });
+    for (const [x, z] of [[-4, -2.2], [4, -2.2], [-4, 2.8], [4, 2.8]]) {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), lantern);
+      l.scale.y = 1.35;
       l.position.set(x, 3.4, z);
       s.add(l);
-      const pl = new THREE.PointLight(0xffb36b, 5, 8, 1.6);
-      pl.position.set(x, 3.2, z);
+      const pl = new THREE.PointLight(0xffb36b, 4, 8, 1.6);
+      pl.position.set(x, 3.15, z);
       s.add(pl);
       this.lanterns.push(pl);
     }
-
-    // Les combattants
-    this.player.root.position.set(-0.9, 0.06, 0.3);
-    this.player.root.rotation.y = Math.PI / 2;
-    this.partner.root.position.set(0.9, 0.06, 0.3);
-    this.partner.root.rotation.y = -Math.PI / 2;
-    for (const [k, v] of Object.entries({ top: 0x2c4f9a, sleeve: 0x2c4f9a, thigh: 0x2c4f9a, shin: 0x2c4f9a })) this.partner.mats[k as 'top'].color.setHex(v);
-    this.partner.mats.hair.color.setHex(0x8a6a3a);
-    this.partner.mats.belt.color.setHex(0x6b2fa0);
-    this.sensei.root.position.set(-3.2, 0.06, -2.6);
-    this.sensei.root.rotation.y = 0.5;
-    this.sensei.rest = { ...full({}), ...RELAXED } as Full;
-    for (const k of ['top', 'sleeve', 'thigh', 'shin'] as const) this.sensei.mats[k].color.setHex(0x111111);
-    this.sensei.mats.belt.color.setHex(0xb3261e);
-    this.sensei.mats.hair.color.setHex(0xdddddd);
-    s.add(this.player.root, this.partner.root, this.sensei.root);
-
-    this.camera.position.set(0.2, 2.1, 5.2);
-    this.camera.lookAt(0, 1.0, 0);
   }
 
-  /** Tenue du joueur selon la discipline, ceinture selon le niveau. */
+  /* ---------- Effets ---------- */
+
+  private buildFx() {
+    const dot = canvasTex(64, 64, (c) => {
+      const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+    });
+    for (let i = 0; i < 90; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: new THREE.Color(3, 2, 1) }));
+      s.visible = false; this.scene.add(s);
+      this.sparks.push({ s, v: new THREE.Vector3(), life: 0, max: 1, size: 0.05, grav: -7, alive: false });
+    }
+    for (let i = 0; i < 40; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, depthWrite: false, transparent: true, color: 0xb59a7a, opacity: 0 }));
+      s.visible = false; this.scene.add(s);
+      this.dust.push({ s, v: new THREE.Vector3(), life: 0, max: 1, size: 0.3, grav: 0.2, alive: false });
+    }
+    for (let i = 0; i < 8; i++) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 1.6, 0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.visible = false; this.scene.add(m);
+      this.rings.push({ m, life: 0, max: 0.3, size: 1, alive: false, flat: false });
+    }
+  }
+
+  private burst(at: THREE.Vector3, power: number) {
+    const n = Math.round(10 + power * 18);
+    for (let i = 0; i < n; i++) {
+      const p = this.sparks.find((x) => !x.alive);
+      if (!p) break;
+      p.alive = true; p.life = 0; p.max = 0.18 + Math.random() * 0.25; p.size = 0.025 + Math.random() * 0.04 * (0.6 + power);
+      p.s.position.copy(at);
+      p.v.set(Math.random() - 0.5, Math.random() * 0.8 - 0.1, Math.random() - 0.5).normalize().multiplyScalar(1.5 + Math.random() * 3 * (0.6 + power));
+      p.s.visible = true;
+    }
+    this.ring(at, 0.35 + power * 0.45, false);
+  }
+
+  private ring(at: THREE.Vector3, size: number, flat: boolean) {
+    const r = this.rings.find((x) => !x.alive);
+    if (!r) return;
+    r.alive = true; r.life = 0; r.max = flat ? 0.55 : 0.28; r.size = size; r.flat = flat;
+    r.m.position.copy(at);
+    const mat = r.m.material as THREE.MeshBasicMaterial;
+    if (flat) { r.m.position.y = 0.08; r.m.rotation.set(-Math.PI / 2, 0, 0); mat.color.setRGB(0.9, 0.75, 0.55); }
+    else mat.color.setRGB(2.5, 1.6, 0.8);
+    r.m.visible = true;
+  }
+
+  private dustAt(at: THREE.Vector3) {
+    for (let i = 0; i < 16; i++) {
+      const p = this.dust.find((x) => !x.alive);
+      if (!p) break;
+      const a = Math.random() * Math.PI * 2;
+      p.alive = true; p.life = 0; p.max = 0.7 + Math.random() * 0.5; p.size = 0.25 + Math.random() * 0.35;
+      p.s.position.set(at.x + Math.cos(a) * 0.3, 0.12, at.z + Math.sin(a) * 0.3);
+      p.v.set(Math.cos(a) * (0.8 + Math.random()), 0.25 + Math.random() * 0.4, Math.sin(a) * (0.8 + Math.random()));
+      p.s.visible = true;
+    }
+    this.ring(new THREE.Vector3(at.x, 0, at.z), 1.4, true);
+  }
+
+  /* ---------- Tenues ---------- */
+
   setDiscipline(id: CombatId, level: number) {
-    const o = OUTFITS[id];
-    const m = this.player.mats;
-    m.top.color.setHex(o.top); m.sleeve.color.setHex(o.sleeve); m.thigh.color.setHex(o.thigh); m.shin.color.setHex(o.shin); m.glove.color.setHex(o.glove);
-    m.belt.color.setHex(id === 'bjj' ? BELTS[level] : o.bare ? o.thigh : 0xffffff);
-    const pm = this.partner.mats;
-    const p = id === 'bjj' ? 0x2c4f9a : 0x2c4f9a;
-    pm.top.color.setHex(o.bare ? 0xb58b6c : p); pm.sleeve.color.setHex(o.bare ? 0xb58b6c : p);
-    pm.glove.color.setHex(o.bare ? 0x1f4e79 : 0xb58b6c);
+    const L = LOOKS[id];
+    // Les tenues changent la forme (kimono ↔ short, gants) : on recrée les deux combattants
+    const make = (look: Look, x: number, ry: number) => { const f = new Fighter(look); f.place(x, 0.2, ry); return f; };
+    this.scene.remove(this.player.root, this.partner.root);
+    this.player = make({ ...L.player, belt: id === 'bjj' ? BELTS[level] : L.player.belt }, -0.85, Math.PI / 2);
+    this.partner = make(L.partner, 0.85, -Math.PI / 2);
+    this.scene.add(this.player.root, this.partner.root);
+    this.player.onEvent = (ev) => this.onPlayerEvent(ev);
+    this.partner.onEvent = (ev) => this.onPartnerEvent(ev);
+    this.player.setStance(STANCES[id]);
+    this.partner.setStance(STANCES[id]);
+    this.player.bounce = this.partner.bounce = id === 'muay' ? 1 : id === 'mma' ? 0.6 : 0.2;
+    this.player.snap(); this.partner.snap();
   }
 
-  /** Joue une technique : réussie, le partenaire encaisse ; ratée, il bloque et le joueur trébuche. */
-  playMove(anim: Anim, reaction: Reaction, success: boolean) {
-    this.player.play(success ? ANIMS[anim] : [...ANIMS[anim].slice(0, 1), ...STUMBLE]);
-    const delay = { p: {}, d: 0.1 };
-    this.partner.play(success ? [delay, ...REACTIONS[reaction]] : [delay, ...REACTIONS.block], success && reaction !== 'hit' ? 0.45 : 0.3);
+  /* ---------- Le cours ---------- */
+
+  /** Lumière tamisée, salut des deux combattants, plan d'ouverture. */
+  beginLesson(chart: Chart) {
+    this.lessonOn = true;
+    this.active = null;
+    this.player.snap(); this.partner.snap();
+    const speed = 2.0 / Math.max(1.2, chart.leadIn + chart.beat);
+    this.player.play(BOW, { speed, blend: 0.01 });
+    this.partner.play(BOW, { speed, blend: 0.01 });
+    this.setShot('intro', true);
+  }
+
+  /** Lance une technique, un peu avant la note (anticipation). */
+  startMove(note: Note, hold: number) {
+    const m = MOVES_3D[note.move.clip];
+    const wasDown = this.player.down || this.partner.down;
+    const reset = wasDown || !!m.cut;
+    if (wasDown) { this.player.snap(); this.partner.snap(); }
+    this.player.play(m.player, { hold, blend: reset ? 0.01 : 0.07 });
+    if (m.pre) this.partner.play(REACTIONS[m.pre], { hold, blend: reset ? 0.01 : 0.08 });
+    this.active = { note, m, judged: null, hitSeen: false, reacted: false };
+    this.shotCount++;
+    const shot = m.shots[this.shotCount % m.shots.length];
+    const cut = reset || note.kind === 'finisher' || (this.shotCount % 3 === 0 && shot !== this.shot);
+    if (Date.now() > this.closeUntil || cut) this.setShot(shot, cut);
+  }
+
+  /** Le joueur vient d'être jugé sur cette note. */
+  resolve(note: Note, j: Judgement) {
+    const a = this.active;
+    if (!a || a.note !== note) return;
+    a.judged = j;
+    if (j === 'miss') {
+      this.player.play(missClip(a.m), { blend: 0.05 });
+      if (!a.reacted) { a.reacted = true; this.partner.play(REACTIONS[a.m.miss], { blend: 0.05 }); }
+      this.onSfx('whoosh');
+      return;
+    }
+    if (a.hitSeen) this.impact(a);
+  }
+
+  private onPlayerEvent(ev: string) {
+    if (ev !== 'hit' || !this.active) return;
+    const a = this.active;
+    const first = !a.hitSeen;
+    a.hitSeen = true;
+    if (a.judged && a.judged !== 'miss') this.impact(a, !first);
+  }
+
+  private onPartnerEvent(ev: string) {
+    if (ev === 'land') {
+      this.dustAt(this.partner.worldOf('chest'));
+      this.shake = Math.max(this.shake, 0.22);
+      this.onSfx('slam');
+    } else if (ev === 'tap') this.onSfx('tap');
+  }
+
+  private impact(a: NonNullable<Dojo['active']>, repeat = false) {
+    const m = a.m;
+    const at = this.player.worldOf(m.effector);
+    if (!a.reacted) {
+      a.reacted = true;
+      const remaining = Math.max(0, a.note.end - a.note.time);
+      if (!m.pre || m.hit !== m.pre) this.partner.play(REACTIONS[m.hit], { hold: remaining, blend: 0.03 });
+    }
+    const perfect = a.judged === 'perfect';
+    if (m.fx === 'sub') {
+      if (!repeat) this.onSfx('tap');
+    } else {
+      this.burst(at, (m.fx === 'heavy' ? 1 : 0.5) * (perfect ? 1.2 : 0.8));
+      this.shake = Math.max(this.shake, m.fx === 'heavy' ? 0.16 : 0.08);
+      this.onSfx(m.fx === 'strike' ? 'strike' : 'heavy');
+      if (!repeat) this.hitStop = perfect ? 0.075 : 0.04;
+    }
+    if (perfect && m.fx === 'heavy' && !repeat && a.note.kind !== 'finisher' && Math.random() < 0.5) {
+      this.focus.copy(at);
+      this.setShot('close', false);
+      this.closeUntil = Date.now() + 500;
+    }
+    if (a.note.kind === 'finisher' && !repeat) {
+      this.slowmo = 1.1;
+      this.hitStop = 0.12;
+      this.focus.copy(at);
+      this.setShot('close', true);
+      this.closeUntil = Date.now() + 1400;
+      this.onFlash();
+      this.onSfx('gong');
+    }
+  }
+
+  /** Fin du cours : salut, la lumière revient, le sensei acquiesce si c'est réussi. */
+  endLesson(passed: boolean) {
+    this.lessonOn = false;
+    this.active = null;
+    this.slowmo = 0;
+    setTimeout(() => {
+      this.player.snap(); this.partner.snap();
+      this.player.play(BOW, { blend: 0.01 });
+      this.partner.play(BOW, { blend: 0.01 });
+      this.setShot('outro', true);
+      if (passed) setTimeout(() => this.sensei.play(NOD), 600);
+    }, 900);
+  }
+
+  /* ---------- Caméra ---------- */
+
+  private setShot(s: ShotName, cut: boolean) {
+    this.shot = s;
+    if (cut) {
+      const t = this.target(s);
+      this.camPos.copy(t.pos); this.camLook.copy(t.look); this.camFov = t.fov;
+    }
+  }
+
+  private target(s: ShotName) {
+    const pl = this.player.bones.hips.getWorldPosition(new THREE.Vector3());
+    const pa = this.partner.bones.hips.getWorldPosition(new THREE.Vector3());
+    const mid = pl.clone().add(pa).multiplyScalar(0.5);
+    // Au sol, le cadre descend avec les corps
+    const dy = Math.min(0, Math.max(-0.6, (pl.y + pa.y) / 2 - 0.95));
+    mid.y = 1.0;
+    const t = this.clock;
+    const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const r = this.shotFor(s, mid, pl, t, v);
+    if (s !== 'intro' && s !== 'outro' && s !== 'close') { r.pos.y = Math.max(0.25, r.pos.y + dy); r.look.y += dy; }
+    return r;
+  }
+
+  private shotFor(s: ShotName, mid: THREE.Vector3, pl: THREE.Vector3, t: number, v: (x: number, y: number, z: number) => THREE.Vector3) {
+    switch (s) {
+      case 'side': return { pos: v(mid.x, 1.45, mid.z + 3.7), look: v(mid.x, 1.05, mid.z), fov: 38 };
+      case 'wide': return { pos: v(mid.x + 0.8, 2.3, mid.z + 6.2), look: v(mid.x, 1.0, mid.z), fov: 42 };
+      case 'ots': return { pos: v(mid.x - 2.4, 1.75, mid.z + 1.0), look: v(mid.x + 0.6, 1.2, mid.z), fov: 44 };
+      case 'rev': return { pos: v(mid.x + 2.4, 1.7, mid.z + 1.1), look: v(mid.x - 0.6, 1.2, mid.z), fov: 44 };
+      case 'low': return { pos: v(mid.x + 0.35, 0.32, mid.z + 2.5), look: v(mid.x, 1.35, mid.z), fov: 54 };
+      case 'hero': return { pos: v(pl.x - 1.3, 0.55, pl.z + 2.0), look: v(pl.x + 0.3, 1.35, pl.z), fov: 48 };
+      case 'top': return { pos: v(mid.x + 0.4, 4.4, mid.z + 1.8), look: v(mid.x + 0.2, 0.2, mid.z), fov: 44 };
+      case 'orbit': { const a = t * 0.35; return { pos: v(mid.x + Math.sin(a) * 3.6, 1.5, mid.z + Math.cos(a) * 3.6), look: v(mid.x, 0.9, mid.z), fov: 40 }; }
+      case 'close': return { pos: this.focus.clone().add(v(0.45, 0.18, 1.35)), look: this.focus.clone(), fov: 32 };
+      case 'intro': { const a = 0.9 - t * 0.18; return { pos: v(Math.sin(a) * 5.2, 1.8 + Math.sin(t * 0.5) * 0.2, Math.cos(a) * 5.2), look: v(0, 1.1, 0), fov: 40 }; }
+      case 'outro': return { pos: v(0.3, 1.9, 5.6), look: v(0, 1.0, 0), fov: 40 };
+      default: return { pos: v(0.6, 2.2, 6.5), look: v(0, 1.0, 0), fov: 42 };
+    }
   }
 
   resize(aspect: number) {
     this.camera.aspect = aspect;
-    this.camera.fov = aspect < 1 ? 62 : 45;
     this.camera.updateProjectionMatrix();
   }
 
-  update(dt: number, t: number) {
-    this.player.update(dt, t, 0);
-    this.partner.update(dt, t, 1.3);
-    this.sensei.update(dt, t, 2.1);
-    this.lanterns.forEach((l, i) => { l.intensity = 5 + Math.sin(t * 2 + i) * 0.4; });
-    // Caméra qui respire un peu
-    this.camera.position.x = 0.2 + Math.sin(t * 0.3) * 0.4;
-    this.camera.lookAt(0, 1.0, 0);
+  /* ---------- Boucle ---------- */
+
+  update(dt: number) {
+    this.clock += dt;
+    // Arrêt sur image et ralenti (la musique, elle, continue)
+    let scale = 1;
+    if (this.hitStop > 0) { this.hitStop -= dt; scale = 0.03; }
+    else if (this.slowmo > 0) { this.slowmo -= dt; scale = 0.22 + 0.78 * Math.max(0, 1 - this.slowmo / 1.1) ** 3; }
+    const adt = dt * scale;
+    this.player.update(adt, this.clock);
+    this.partner.update(adt, this.clock);
+    this.sensei.update(dt, this.clock);
+
+    // Pénombre et contre-jour pendant le cours
+    const on = this.lessonOn;
+    const k = damp(3, dt);
+    this.hemi.intensity += ((on ? 0.35 : 0.85) - this.hemi.intensity) * k;
+    this.key.intensity += ((on ? 0.9 : 1.5) - this.key.intensity) * k;
+    this.rim.intensity += ((on ? 1.6 : 0) - this.rim.intensity) * k;
+    this.spot.intensity += ((on ? 60 : 0) - this.spot.intensity) * k;
+    this.lanterns.forEach((l, i) => { l.intensity = (on ? 2.2 : 4) + Math.sin(this.clock * 2 + i) * 0.3; });
+
+    // Caméra : travelling amorti, caméra à l'épaule, secousses
+    if (this.shot === 'close' && Date.now() > this.closeUntil && this.active) this.setShot(this.active.m.shots[0], false);
+    const tgt = this.target(this.shot);
+    const ck = damp(this.shot === 'close' ? 7 : 3.2, dt);
+    this.camPos.lerp(tgt.pos, ck);
+    this.camLook.lerp(tgt.look, damp(5, dt));
+    this.camFov += (tgt.fov - this.camFov) * ck;
+    this.shake *= Math.exp(-dt * 7);
+    const c = this.clock, hand = 0.015;
+    this.camera.position.set(
+      this.camPos.x + Math.sin(c * 1.3) * hand + (Math.random() - 0.5) * this.shake,
+      this.camPos.y + Math.sin(c * 1.7 + 1) * hand + (Math.random() - 0.5) * this.shake,
+      this.camPos.z + (Math.random() - 0.5) * this.shake * 0.5,
+    );
+    this.camera.lookAt(this.camLook);
+    if (Math.abs(this.camera.fov - this.camFov) > 0.01) { this.camera.fov = this.camFov; this.camera.updateProjectionMatrix(); }
+
+    // Particules et ondes de choc
+    for (const p of this.sparks) {
+      if (!p.alive) continue;
+      p.life += adt;
+      if (p.life >= p.max) { p.alive = false; p.s.visible = false; continue; }
+      p.v.y += p.grav * adt;
+      p.s.position.addScaledVector(p.v, adt);
+      const f = 1 - p.life / p.max;
+      p.s.scale.setScalar(p.size * (0.4 + f));
+      (p.s.material as THREE.SpriteMaterial).opacity = f;
+    }
+    for (const p of this.dust) {
+      if (!p.alive) continue;
+      p.life += adt;
+      if (p.life >= p.max) { p.alive = false; p.s.visible = false; continue; }
+      p.v.multiplyScalar(Math.exp(-adt * 3));
+      p.s.position.addScaledVector(p.v, adt);
+      const f = p.life / p.max;
+      p.s.scale.setScalar(p.size * (0.5 + f * 1.5));
+      (p.s.material as THREE.SpriteMaterial).opacity = 0.45 * (1 - f);
+    }
+    for (const r of this.rings) {
+      if (!r.alive) continue;
+      r.life += adt;
+      if (r.life >= r.max) { r.alive = false; r.m.visible = false; continue; }
+      const f = r.life / r.max;
+      r.m.scale.setScalar(r.size * (0.15 + f * (r.flat ? 1 : 0.9)));
+      (r.m.material as THREE.MeshBasicMaterial).opacity = (1 - f) * (r.flat ? 0.5 : 0.9);
+      if (!r.flat) r.m.lookAt(this.camera.position);
+    }
   }
 }

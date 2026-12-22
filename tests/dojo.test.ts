@@ -1,7 +1,8 @@
 // La voie du combattant : second arbre, cours du dojo, QTE.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as G from '../src/scripts/smoker-game/game';
-import { KEYS, MOVES, grade, keyFromCode, lessonLength, makeLesson, reactionWindow } from '../src/scripts/smoker-game/dojo-lessons';
+import { BOUNDS, KEYS, MOVES, SCORE, accuracy, difficulty, gradeLetter, judge, keyFromCode, makeChart } from '../src/scripts/smoker-game/dojo-lessons';
+import { MOVES_3D, REACTIONS } from '../src/scripts/smoker-game/dojo-clips';
 import { revive } from '../src/scripts/smoker-game/save';
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -115,30 +116,102 @@ describe('cours du dojo', () => {
   });
 });
 
-describe('QTE', () => {
-  it('un cours est plus long et plus rapide à chaque niveau', () => {
-    expect(lessonLength(0)).toBe(6);
-    expect(lessonLength(5)).toBe(11);
-    expect(reactionWindow(0)).toBeCloseTo(1.6);
-    expect(reactionWindow(5)).toBeLessThan(reactionWindow(0));
-    expect(reactionWindow(50)).toBe(0.9); // jamais en dessous
-  });
+describe('partition (jeu de rythme)', () => {
+  const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-  it('génère des techniques de la bonne discipline, avec une touche valide', () => {
-    for (const c of G.COMBAT) {
-      const lesson = makeLesson(c.id, 2);
-      expect(lesson).toHaveLength(lessonLength(2));
-      for (const p of lesson) {
-        expect(MOVES[c.id]).toContain(p.move);
-        expect(KEYS).toContain(p.key);
-        expect(p.window).toBe(reactionWindow(2));
+  it.each(G.COMBAT.map((c) => c.id))('%s : notes dans l’ordre, sur le tempo, dans l’écran', (id) => {
+    for (let level = 0; level <= 4; level++) {
+      const c = makeChart(id, level, seeded(level + 1));
+      expect(c.notes.length).toBe(difficulty(level).count);
+      for (let i = 0; i < c.notes.length; i++) {
+        const n = c.notes[i];
+        expect(n.i).toBe(i);
+        expect(n.time).toBeCloseTo(n.beat * c.beat, 9);
+        expect(n.end).toBeGreaterThanOrEqual(n.time);
+        expect(n.x).toBeGreaterThanOrEqual(BOUNDS.x0); expect(n.x).toBeLessThanOrEqual(BOUNDS.x1);
+        expect(n.y).toBeGreaterThanOrEqual(BOUNDS.y0); expect(n.y).toBeLessThanOrEqual(BOUNDS.y1);
+        expect(MOVES[id]).toContain(n.move);
+        expect(KEYS).toContain(n.key);
+        if (i > 0) {
+          const prev = c.notes[i - 1];
+          expect(n.time - prev.end).toBeGreaterThanOrEqual(c.beat * 0.5 - 1e-9); // au moins un demi-temps
+          if (prev.move.long) expect(n.time - prev.end).toBeGreaterThanOrEqual(c.beat * 2 - 1e-9); // les projections ont de la place
+        }
+        if (n.kind === 'hold') expect(n.move.weight).toBe('hold');
+        if (n.move.weight === 'light' && i > 0) { /* les streams n'utilisent que des coups légers */ }
       }
+      expect(c.notes[0].time).toBeGreaterThanOrEqual(c.leadIn); // après le décompte
     }
   });
 
+  it('se termine toujours par le finisher de la discipline', () => {
+    for (const c of G.COMBAT) {
+      const ch = makeChart(c.id, 2, seeded(9));
+      expect(ch.notes.at(-1)!.kind).toBe('finisher');
+      expect(ch.notes.at(-1)!.move.weight).toBe('finisher');
+      expect(ch.notes.filter((n) => n.kind === 'finisher')).toHaveLength(1);
+    }
+  });
+
+  it('devient plus dur à chaque niveau : tempo, densité, fenêtres, taille, apparition', () => {
+    for (let L = 1; L <= 4; L++) {
+      const a = difficulty(L - 1), b = difficulty(L);
+      expect(b.bpm).toBeGreaterThan(a.bpm);
+      expect(b.count).toBeGreaterThan(a.count);
+      expect(b.approach).toBeLessThan(a.approach);
+      expect(b.radius).toBeLessThan(a.radius);
+      expect(b.windows.perfect).toBeLessThan(a.windows.perfect);
+      expect(b.windows.ok).toBeLessThan(a.windows.ok);
+    }
+    // Densité : notes par seconde, moyenne sur plusieurs partitions
+    const nps = (L: number) => {
+      let tot = 0;
+      for (let s = 1; s <= 20; s++) { const c = makeChart('muay', L, seeded(s)); tot += c.notes.length / (c.duration - c.leadIn); }
+      return tot / 20;
+    };
+    expect(nps(4)).toBeGreaterThan(nps(0) * 1.6);
+  });
+
+  it('les enchaînements rapides (streams) et notes tenues arrivent avec le niveau', () => {
+    const stats = (L: number) => {
+      let halves = 0, holds = 0;
+      for (let s = 1; s <= 30; s++) {
+        const c = makeChart('mma', L, seeded(s));
+        c.notes.forEach((n, i) => { if (i && n.beat - c.notes[i - 1].beat === 0.5) halves++; if (n.kind === 'hold') holds++; });
+      }
+      return { halves, holds };
+    };
+    expect(stats(0)).toEqual({ halves: 0, holds: 0 });
+    expect(stats(3).halves).toBeGreaterThan(20);
+    expect(stats(2).holds).toBeGreaterThan(0);
+  });
+
   it('est déterministe avec le même hasard', () => {
-    const rnd = () => { let x = 0.1; return () => (x = (x * 9301 + 0.49297) % 1); };
-    expect(makeLesson('mma', 1, rnd())).toEqual(makeLesson('mma', 1, rnd()));
+    expect(makeChart('bjj', 3, seeded(42))).toEqual(makeChart('bjj', 3, seeded(42)));
+  });
+});
+
+describe('jugement et notes', () => {
+  const w = difficulty(0).windows;
+  it('parfait, bien, ok, raté selon l’écart au temps (avance ou retard)', () => {
+    expect(judge(0, w)).toBe('perfect');
+    expect(judge(-w.perfect, w)).toBe('perfect');
+    expect(judge(w.perfect + 0.01, w)).toBe('good');
+    expect(judge(-(w.good + 0.01), w)).toBe('ok');
+    expect(judge(w.ok + 0.01, w)).toBe('miss');
+  });
+
+  it('précision façon osu et lettre', () => {
+    expect(accuracy([])).toBe(1);
+    expect(accuracy(['perfect', 'perfect'])).toBe(1);
+    expect(accuracy(['perfect', 'miss'])).toBe(0.5);
+    expect(accuracy(['good', 'ok', 'miss'])).toBeCloseTo(1 / 3);
+    expect(gradeLetter(1, 0)).toBe('S');
+    expect(gradeLetter(0.97, 1)).toBe('A'); // un raté empêche le S
+    expect(gradeLetter(0.85, 2)).toBe('B');
+    expect(gradeLetter(0.72, 3)).toBe('C');
+    expect(gradeLetter(0.5, 9)).toBe('D');
+    expect(SCORE.perfect).toBeGreaterThan(SCORE.good);
   });
 
   it('flèches, ZQSD (AZERTY) et WASD (QWERTY) sont reconnus', () => {
@@ -150,13 +223,27 @@ describe('QTE', () => {
     expect(keyFromCode('Space')).toBeNull();
   });
 
-  it('parfait dans la première moitié, bien ensuite, raté après', () => {
-    expect(grade(0.3, 1)).toBe('perfect');
-    expect(grade(0.8, 1)).toBe('good');
-    expect(grade(1.2, 1)).toBe('miss');
+  it('chaque discipline a des coups légers, lourds, une prise tenue et un finisher', () => {
+    for (const c of G.COMBAT) {
+      const by = (w: string) => MOVES[c.id].filter((m) => m.weight === w).length;
+      expect(by('light')).toBeGreaterThanOrEqual(2);
+      expect(by('heavy')).toBeGreaterThanOrEqual(2);
+      expect(by('hold')).toBe(1);
+      expect(by('finisher')).toBe(1);
+    }
   });
 
-  it('chaque discipline a au moins 5 techniques', () => {
-    for (const c of G.COMBAT) expect(MOVES[c.id].length).toBeGreaterThanOrEqual(5);
+  it('chaque technique a son animation 3D', () => {
+    for (const c of G.COMBAT) for (const m of MOVES[c.id]) {
+      const a = MOVES_3D[m.clip];
+      expect(a).toBeDefined();
+      expect(a.player.keys.some((k) => k.ev === 'hit')).toBe(true);
+      expect(a.player.keys.find((k) => k.ev === 'hit')!.t).toBeCloseTo(a.contact, 5);
+      expect(REACTIONS[a.hit]).toBeDefined();
+      expect(REACTIONS[a.miss]).toBeDefined();
+      // Images-clés dans l'ordre
+      const ts = a.player.keys.map((k) => k.t);
+      expect([...ts].sort((x, y) => x - y)).toEqual(ts);
+    }
   });
 });

@@ -181,8 +181,9 @@ export const SECTIONS: Section[] = [
       ...G.COMBAT.map((c): Tool => ({ kind: 'number', label: `Niveau ${c.name} (0–5)`, min: 0, max: G.MAX_LEVEL, step: 1, get: (s) => s.martial[c.id].level, set: (s, v) => { s.martial[c.id].level = Math.max(0, Math.min(G.MAX_LEVEL, Math.round(v))); } })),
       act('Aller au dojo', (api) => { api.mutate((s) => { if (!G.hasDojo(s)) s.martial.bjj.unlocked = true; }); api.dojo.open(); }),
       act('Quitter le dojo', (api) => api.dojo.close()),
-      act('QTE : réussir la technique', (api) => (api.dojo.autoPress(true) ? 'Technique réussie' : 'Aucune technique en cours')),
-      act('QTE : rater la technique', (api) => (api.dojo.autoPress(false) ? 'Technique ratée' : 'Aucune technique en cours')),
+      act('Cours : pilote auto parfait', (api) => { api.dojo.setAutoplay('perfect'); return 'Pilote auto : tout parfait'; }, 'Joue le cours tout seul, sans faute'),
+      act('Cours : pilote auto raté', (api) => { api.dojo.setAutoplay('miss'); return 'Pilote auto : tout raté'; }),
+      act('Cours : rendre la main', (api) => { api.dojo.setAutoplay(null); return 'Pilote auto coupé'; }),
     ],
   },
   {

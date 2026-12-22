@@ -223,7 +223,8 @@ p { text-wrap: pretty; }
 .gallery { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: clamp(140px, 18vw, 240px); gap: 12px; }
 .gallery-item { position: relative; overflow: hidden; }
 .gallery-item--1 { grid-column: span 2; grid-row: span 2; }
-.gallery-item:hover .gallery-img { transform: scale(1.05); filter: var(--photo-filter-hover); }
+.gallery-item:hover .gallery-img,
+.gallery-item.is-lit .gallery-img { transform: scale(1.05); filter: var(--photo-filter-hover); }
 .gallery-item figcaption {
   position: absolute; left: 12px; bottom: 12px;
   font-family: var(--font-label); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;

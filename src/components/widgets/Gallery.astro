@@ -9,10 +9,11 @@ const { eyebrow, title, items } = Astro.props;
   <SectionHeading eyebrow={eyebrow} title={title} />
   <div class="gallery">
     {items.map((g, i) => (
-      <figure class:list={['gallery-item', `gallery-item--${i + 1}`]}>
+      <figure class:list={['gallery-item', `gallery-item--${i + 1}`]} data-color-on-view>
         <Photo src={g.image} alt={g.caption} class="gallery-img" sizes={i === 0 ? '(min-width: 900px) 50vw, 100vw' : '(min-width: 900px) 25vw, 50vw'} widths={[400, 800, 1200]} />
         <figcaption>{g.caption}</figcaption>
       </figure>
     ))}
   </div>
 </div>
+<script>import '../../scripts/color-on-view';</script>

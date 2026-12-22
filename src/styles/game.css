@@ -624,3 +624,56 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 /* ---------- Aide ---------- */
 .gd-help ul { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
 .gd-help .gd-keys { list-style: none; padding: 0; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+
+/* ---------- Téléphone : tout tient sur un écran, sans défilement ---------- */
+.gp-mtabs { display: none; }
+@media (max-width: 860px) {
+  body:has(.game) { display: flex; height: 100dvh; overflow: hidden; }
+  body:has(.game) .site-header { flex: none; padding-top: 6px; padding-bottom: 6px; }
+  .game { display: flex; flex-direction: column; position: relative; }
+  .game-stage { flex: 1; height: auto; min-height: 0; }
+  .game-panel { flex: none; position: relative; overflow: visible; border-left: 0; border-top: 1px solid var(--line); z-index: 6; }
+  .gp-menus { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .gp-coach { margin: 0 0 8px; padding: 5px 8px; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gp-coach > span:first-child { display: inline; margin: 0 6px 0 0; font-size: .62rem; }
+  .gp-menus .gp-row { flex-wrap: nowrap; gap: 6px; }
+  .gp-menus .gp-row .btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 6px 4px; font-size: .62rem; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gp-menus kbd, .gp-menus .gp-count { display: none; }
+  .gp-mtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .gp-mtabs button {
+    min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line); cursor: pointer;
+    font-family: var(--font-label); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em;
+  }
+  .gp-mtabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+  .gp-mtabs button::after { content: '▴'; font-size: .8rem; transition: transform .2s; }
+  .gp-mtabs button[aria-selected="true"]::after { transform: rotate(180deg); }
+  .gp-mtabs span { color: var(--muted); }
+  .gp-mtabs span.is-hot { min-width: 18px; padding: 0 4px; background: var(--accent); color: #131110; font-weight: 800; }
+  /* Tiroirs : posés au-dessus du bandeau, par-dessus la scène, défilement interne seulement */
+  .gp-sheet {
+    position: absolute; left: 0; right: 0; bottom: 100%;
+    max-height: min(52dvh, 420px); overflow-y: auto; overscroll-behavior: contain;
+    padding: 12px 12px 10px; background: rgba(28, 25, 23, .97); border-top: 2px solid var(--accent); border-bottom: 0;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, .5);
+    transform: translateY(12px); opacity: 0; visibility: hidden; transition: transform .2s, opacity .2s, visibility 0s .2s;
+  }
+  .game[data-sheet="grid"] .gp-sheet[data-sheet="grid"],
+  .game[data-sheet="stand"] .gp-sheet[data-sheet="stand"] { transform: none; opacity: 1; visibility: visible; transition: transform .2s, opacity .2s; }
+  .gp-sheet h2 { font-size: 1rem; margin-bottom: 8px; }
+  .gp-slot { padding: 8px 10px; }
+  .gp-cust { padding: 6px 8px; }
+  /* Pendant le dojo, le chamboule-tout ou la bombe : le bandeau disparaît, la scène prend tout l'écran */
+  .game.is-dojo .game-panel, .game.is-fair .game-panel, .game.is-nuke .game-panel { display: none; }
+  /* Jauge et série : un peu plus petites pour laisser voir le fumoir */
+  .game-gauge { padding: 6px; }
+  .gauge-tube { height: 80px; }
+  .gauge-read strong { font-size: 1.25rem; }
+  /* Écrans plein écran (accueil, fin, phase 2, bombe) : au-dessus de tout, y compris l'en-tête du site */
+  .game-overlay { position: fixed; inset: 0; z-index: 200; padding: 12px; align-items: start; overscroll-behavior: contain; }
+  .game-overlay .game-card { margin: auto 0; padding: 18px 16px 0; box-shadow: 5px 5px 0 var(--accent); }
+  .game-card h1, .game-card h2 { font-size: 1.9rem; }
+  .game-card ul { font-size: .9rem; }
+  .game-card .game-actions { position: sticky; bottom: 0; margin: 12px -16px 0; padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .game-card .game-actions .btn { flex: 1 1 140px; justify-content: center; }
+}

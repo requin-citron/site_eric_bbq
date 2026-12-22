@@ -233,8 +233,11 @@ export class SmokerScene {
       d.pivot.scale.setScalar(portrait ? 2.2 : 1);          // cadran et levier bien visibles
       d.hit.scale.setScalar(portrait ? 1.4 : 1);            // zone de prise encore plus large que le pommeau
       d.label.scale.set(0.62 * (portrait ? 1.35 : 1), 0.23 * (portrait ? 1.35 : 1), 1);
-      this.controls.target.set(portrait ? -0.4 : 0.9, 1.1, portrait ? 0.4 : 0.6);
-      if (portrait) this.camera.position.set(1.6, 3.6, 7.2);   // un peu plus près du fumoir
+      // Cadrage par défaut (PC) ou recentré sur le foyer, un peu plus près (téléphone)
+      if (this.mode === 'square') {
+        this.controls.target.set(portrait ? -0.4 : 0.9, portrait ? 1.1 : 1.0, portrait ? 0.4 : 0.6);
+        this.camera.position.set(portrait ? 1.6 : 2.6, 3.6, portrait ? 7.2 : 8.4);
+      }
       this.controls.update();
     }
     this.dojo?.resize(w / h);

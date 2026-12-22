@@ -186,9 +186,14 @@ const { saveKey } = Astro.props;
         <button type="button" class="btn btn-primary gp-nuke" data-act="nuke" data-f="nukeBtn" hidden>☢ Lancer la bombe</button>
         <button type="button" class="btn btn-ghost gp-dojo" data-act="open-dojo" data-f="dojoBtn" hidden>🥋 Dojo <kbd>D</kbd></button>
       </div>
+      <!-- Téléphone : la grille et le stand s'ouvrent en tiroir au-dessus de la scène -->
+      <div class="gp-mtabs" role="tablist" aria-label="Grille et stand">
+        <button type="button" role="tab" data-msheet="grid" aria-selected="false">Grille <span data-f="gridCountM"></span></button>
+        <button type="button" role="tab" data-msheet="stand" aria-selected="false">Stand <span data-f="custCountM"></span></button>
+      </div>
     </section>
 
-    <section class="gp-sec">
+    <section class="gp-sec gp-sheet" data-sheet="grid">
       <h2>La grille <span class="gp-count" data-f="gridCount"></span></h2>
       <p class="gp-hint" data-f="gridHint"></p>
       <p class="gp-label">Au frigo</p>
@@ -197,7 +202,7 @@ const { saveKey } = Astro.props;
       <ul class="gp-slots" data-slots></ul>
     </section>
 
-    <section class="gp-sec">
+    <section class="gp-sec gp-sheet" data-sheet="stand">
       <h2>Le stand <span class="gp-count" data-f="custCount"></span></h2>
       <ul class="gp-custs" data-customers></ul>
       <p class="gp-stock"><span>Au chaud :</span> <span data-f="stock"></span></p>

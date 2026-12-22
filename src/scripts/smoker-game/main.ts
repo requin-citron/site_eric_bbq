@@ -148,6 +148,18 @@ function start(root: HTMLElement) {
     refresh(true);
   }));
 
+  // Téléphone : tiroirs « Grille » / « Stand » (sur PC, les sections restent dans le panneau)
+  let sheet: 'grid' | 'stand' | null = null;
+  let lastLid = s.lid;
+  function setSheet(name: typeof sheet) {
+    sheet = name;
+    root.dataset.sheet = name ?? '';
+    root.querySelectorAll<HTMLElement>('[data-msheet]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.msheet === name)));
+  }
+  root.querySelectorAll<HTMLElement>('[data-msheet]').forEach((b) => b.addEventListener('click', () => {
+    setSheet(sheet === b.dataset.msheet ? null : (b.dataset.msheet as 'grid' | 'stand'));
+  }));
+
   // Le clapet se règle en faisant glisser la manette sur le foyer (3D)
   scene.onVent = (v) => { setVent(s, v); refresh(true); };
 
@@ -298,6 +310,7 @@ function start(root: HTMLElement) {
     const n = slotCount(s);
     const used = s.slots.filter(Boolean).length;
     set(field('gridCount'), `${used} / ${n}`);
+    set(field('gridCountM'), `${used}/${n}`);
     set(field('gridHint'), s.lid ? 'Couvercle ouvert : clique une pièce du frigo pour la poser. La chaleur s’échappe !' : 'Clique sur le fût pour ouvrir le couvercle, puis pose ou sors une pièce.');
     field('gridHint').classList.toggle('is-warn', s.lid);
     const see = s.lid || s.upg.probe > 0;
@@ -338,6 +351,10 @@ function start(root: HTMLElement) {
     // Le stand
     const custEl = $('[data-customers]');
     set(field('custCount'), s.customers.length ? `${s.customers.length} en attente` : '');
+    set(field('custCountM'), s.customers.length ? String(s.customers.length) : '');
+    field('custCountM').classList.toggle('is-hot', s.customers.some((c) => canServe(s, c)));
+    // Téléphone : le tiroir de la grille s'ouvre tout seul avec le couvercle, et se referme avec lui
+    if (s.lid !== lastLid) { lastLid = s.lid; setSheet(s.lid ? 'grid' : sheet === 'grid' ? null : sheet); }
     rebuild('customers', s.customers.map((c) => c.id).join(',') || (isOpen(s) ? 'empty-open' : 'empty-closed'), custEl, () => s.customers.length
       ? s.customers.map((c) => `
         <li class="gp-cust" data-cust="${c.id}">

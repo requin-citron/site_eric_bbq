@@ -620,3 +620,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .ks-call { width: calc(100% - 12px); margin: 0 6px 6px; padding: 7px; background: #d62976; color: #fff; border: 0; cursor: pointer; font-family: var(--font-label); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
 .ks-call:disabled { opacity: .4; cursor: not-allowed; }
 @media (max-width: 860px) { .ks-call { display: none; } }
+
+/* ---------- Aide ---------- */
+.gd-help ul { margin: 6px 0 10px; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
+.gd-help .gd-keys { list-style: none; padding: 0; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }

@@ -162,6 +162,7 @@ function start(root: HTMLElement) {
     if (k === 'a') { openDialog('shop'); return; }
     if (k === 'u') { openDialog('tree'); return; }
     if (k === 's') { openDialog('settings'); return; }
+    if (k === 'h' || k === '?') { openDialog('help'); return; }
     if (k === 'd' && inPhase2(s)) { dojo.open(); return; }
     if (k === 'k' && inPhase2(s)) { treeTab = 'streak'; for (const key of ['tree', 'ctree', 'streakTree']) delete keys[key]; openDialog('tree'); return; }
     if (k === 'b') addLog(s);
@@ -289,10 +290,6 @@ function start(root: HTMLElement) {
     set(field('smokeLabel'), { none: 'Pas de fumée', blue: 'Fumée bleue', grey: 'Fumée grise', white: 'Fumée blanche' }[smoke]);
 
     // Le feu
-    set(field('logs'), `(${s.logs})`);
-    set(field('lidBtn'), s.lid ? 'Fermer le couvercle' : 'Ouvrir le couvercle');
-    field('lidBtn').setAttribute('aria-pressed', String(s.lid));
-    set(field('vent'), `${Math.round(s.vent * 100)} %`);
 
     if (!force && (uiTimer -= 1) > 0) return;
     uiTimer = 6;
@@ -301,7 +298,7 @@ function start(root: HTMLElement) {
     const n = slotCount(s);
     const used = s.slots.filter(Boolean).length;
     set(field('gridCount'), `${used} / ${n}`);
-    set(field('gridHint'), s.lid ? 'Couvercle ouvert : clique une pièce du frigo pour la poser. La chaleur s’échappe !' : 'Ouvre le couvercle pour poser ou sortir une pièce.');
+    set(field('gridHint'), s.lid ? 'Couvercle ouvert : clique une pièce du frigo pour la poser. La chaleur s’échappe !' : 'Clique sur le fût pour ouvrir le couvercle, puis pose ou sors une pièce.');
     field('gridHint').classList.toggle('is-warn', s.lid);
     const see = s.lid || s.upg.probe > 0;
     const inFridge = PRODUCT_IDS.filter((id) => s.fridge[id] > 0);
@@ -549,17 +546,17 @@ function start(root: HTMLElement) {
     const servable = s.customers.find((c) => canServe(s, c));
     const hasFridge = PRODUCT_IDS.some((id) => s.fridge[id] > 0);
     const freeSlot = s.slots.some((m, i) => !m && i < slotCount(s));
-    if (s.fuel <= 0 && s.logs > 0) return 'Allume le feu : « Remettre une bûche ».';
+    if (s.fuel <= 0 && s.logs > 0) return 'Allume le feu : clique sur le foyer pour mettre une bûche.';
     if (s.fuel <= 0) return 'Plus de bois : « Acheter » → bûches de chêne.';
-    if (ready && (s.upg.probe || s.lid)) return `${PRODUCTS[ready.product].short} est à point : ouvre le couvercle et clique « Sortir ».`;
+    if (ready && (s.upg.probe || s.lid)) return `${PRODUCTS[ready.product].short} est à point : clique sur le fût pour ouvrir le couvercle, puis « Sortir ».`;
     if (servable) return `Un client veut ${PRODUCTS[servable.product].short.toLowerCase()} et tu en as : clique « Servir ».`;
-    if (s.smokeQ >= 0 && s.smokeQ <= 0.35 && !s.lid) return 'Fumée blanche : ouvre un peu plus le clapet d’air.';
-    if (s.temp > 155 && !s.lid) return 'Trop chaud : ferme un peu le clapet d’air.';
-    if (s.lid && !(freeSlot && hasFridge)) return 'Referme le couvercle, la chaleur s’échappe.';
-    if (s.temp < ZONE.min - 5 && !s.lid) return s.fuel < 25 ? 'Le feu faiblit : remets une bûche.' : `Ça chauffe… attends d’atteindre ${ZONE.min} °C.`;
-    if (s.fuel < 20 && s.logs > 0) return 'Le feu faiblit : remets une bûche.';
+    if (s.smokeQ >= 0 && s.smokeQ <= 0.35 && !s.lid) return 'Fumée blanche : tire la manette rouge du foyer vers la droite.';
+    if (s.temp > 155 && !s.lid) return 'Trop chaud : tire la manette rouge du foyer vers la gauche.';
+    if (s.lid && !(freeSlot && hasFridge)) return 'Referme le couvercle (clic sur le fût), la chaleur s’échappe.';
+    if (s.temp < ZONE.min - 5 && !s.lid) return s.fuel < 25 ? 'Le feu faiblit : clique sur le foyer pour une bûche.' : `Ça chauffe… attends d’atteindre ${ZONE.min} °C.`;
+    if (s.fuel < 20 && s.logs > 0) return 'Le feu faiblit : clique sur le foyer pour une bûche.';
     if (s.logs < 3) return 'Bois presque épuisé : « Acheter » → bûches.';
-    if (freeSlot && hasFridge) return s.lid ? 'Clique une pièce du frigo pour la poser sur la grille.' : 'Place libre sur la grille : ouvre le couvercle et pose une pièce.';
+    if (freeSlot && hasFridge) return s.lid ? 'Clique une pièce du frigo pour la poser sur la grille.' : 'Place libre sur la grille : clique sur le fût pour ouvrir, puis pose une pièce.';
     if (freeSlot && !hasFridge) return 'Frigo vide : « Acheter » → viande crue.';
     if (!s.upg.probe && s.money >= 60) return 'Astuce : les sondes (Améliorations) montrent la cuisson sans ouvrir.';
     return 'Tout roule : surveille la température et la fumée.';

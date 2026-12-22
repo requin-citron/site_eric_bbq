@@ -19,6 +19,7 @@ const { saveKey } = Astro.props;
         <button type="button" data-act="speed" data-arg="2" aria-pressed="false" title="Vitesse ×2 (2)">▶▶</button>
         <button type="button" data-act="speed" data-arg="4" aria-pressed="false" title="Vitesse ×4 (3)">▶▶▶</button>
       </div>
+      <button type="button" class="game-settings" data-act="open" data-arg="help" title="Comment jouer (H)"><span aria-hidden="true">?</span> Aide</button>
       <button type="button" class="game-settings" data-act="open" data-arg="settings" title="Réglages (S)"><span aria-hidden="true">⚙</span> Réglages</button>
     </div>
 
@@ -122,7 +123,7 @@ const { saveKey } = Astro.props;
           <li><strong>La viande</strong> : achète-la crue (bouton « Acheter »), elle part au frigo. Ouvre le couvercle pour poser ou sortir une pièce. Ouvert, il fait chuter la température.</li>
           <li><strong>Le stand</strong> : sors les pièces à point, sers les clients avant qu’ils s’en aillent, puis investis dans l’arbre de compétences. Le jeu n’a pas de fin : à toi de voir jusqu’où tu montes.</li>
         </ul>
-        <p class="game-keys">Clic sur le foyer : une bûche · clic sur le fût : couvercle · clic sur un client : servir. Clavier : <kbd>B</kbd> bûche, <kbd>C</kbd> couvercle, <kbd>A</kbd> acheter, <kbd>U</kbd> améliorations, <kbd>S</kbd> réglages, <kbd>Espace</kbd> pause.</p>
+        <p class="game-keys">Tout se joue sur le fumoir : clic sur le foyer ou le tas de bois pour une bûche, sur le fût pour le couvercle, tire la manette rouge pour le clapet. Tous les gestes et raccourcis : bouton <strong>? Aide</strong> (touche <kbd>H</kbd>).</p>
         <p class="game-resume" data-f="resume" hidden></p>
         <div class="game-actions">
           <button type="button" class="btn btn-primary" data-act="start">Allumer le fumoir</button>
@@ -188,18 +189,6 @@ const { saveKey } = Astro.props;
     </section>
 
     <section class="gp-sec">
-      <h2>Le feu</h2>
-      <div class="gp-row">
-        <button type="button" class="btn btn-primary btn-sm" data-act="log">Remettre une bûche <span data-f="logs"></span></button>
-        <button type="button" class="btn btn-ghost btn-sm" data-act="lid" data-f="lidBtn" aria-pressed="false">Ouvrir le couvercle</button>
-      </div>
-      <div class="gp-vent">
-        <span>Clapet d’air <output data-f="vent"></output></span>
-        <small>Tire la <strong>manette rouge sur le foyer</strong>, vers la gauche pour fermer, vers la droite pour ouvrir. Fermé : le bois dure, la fumée s’encrasse. Ouvert : plus chaud, plus propre, plus gourmand.</small>
-      </div>
-    </section>
-
-    <section class="gp-sec">
       <h2>La grille <span class="gp-count" data-f="gridCount"></span></h2>
       <p class="gp-hint" data-f="gridHint"></p>
       <p class="gp-label">Au frigo</p>
@@ -240,6 +229,45 @@ const { saveKey } = Astro.props;
     <div class="gd-body" data-tree-combat hidden></div>
     <div class="gd-body" data-tree-streak hidden></div>
     <p class="gd-foot">Chaque branche se débloque de haut en bas. Jeu en pause pendant ce menu.</p>
+  </dialog>
+
+  <dialog class="gd" data-dlg="help" aria-labelledby="gd-help-title">
+    <header class="gd-head">
+      <h2 id="gd-help-title">Comment jouer</h2>
+      <button type="button" class="gd-close" data-act="close" aria-label="Fermer">✕</button>
+    </header>
+    <div class="gd-body gd-help">
+      <section class="gd-sec">
+        <h3>Le feu <small>tout se fait directement sur le fumoir</small></h3>
+        <ul>
+          <li><strong>Remettre une bûche</strong> : clic (ou tape) sur le <strong>foyer</strong> ou sur le <strong>tas de bois</strong>. Le tas montre ton stock.</li>
+          <li><strong>Couvercle</strong> : clic sur le <strong>fût</strong> pour l’ouvrir ou le fermer. Ouvert, la température chute.</li>
+          <li><strong>Clapet d’air</strong> : fais glisser la <strong>manette à pommeau rouge</strong> posée sur le foyer, vers la gauche pour fermer, vers la droite pour ouvrir. Fermé : le bois dure, la fumée s’encrasse. Ouvert : plus chaud, plus propre, plus gourmand.</li>
+          <li>Vise <strong>105 à 140 °C</strong> et une <strong>fumée fine et bleue</strong>. Blanche et épaisse, elle rend la viande amère : ouvre le clapet.</li>
+        </ul>
+      </section>
+      <section class="gd-sec">
+        <h3>La caméra</h3>
+        <ul>
+          <li>Glisser : tourner autour du fumoir · molette ou pincer : zoomer.</li>
+          <li>Survole un objet pour voir ce qu’il fait.</li>
+        </ul>
+      </section>
+      <section class="gd-sec">
+        <h3>Raccourcis clavier</h3>
+        <ul class="gd-keys">
+          <li><kbd>B</kbd> remettre une bûche</li>
+          <li><kbd>C</kbd> ouvrir / fermer le couvercle</li>
+          <li><kbd>-</kbd> <kbd>+</kbd> fermer / ouvrir le clapet</li>
+          <li><kbd>A</kbd> acheter de la viande</li>
+          <li><kbd>U</kbd> améliorations</li>
+          <li><kbd>T</kbd> chamboule-tout</li>
+          <li><kbd>D</kbd> dojo · <kbd>K</kbd> série · <kbd>V</kbd> appeler un voleur</li>
+          <li><kbd>S</kbd> réglages · <kbd>H</kbd> cette aide</li>
+          <li><kbd>Espace</kbd> pause · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> vitesse</li>
+        </ul>
+      </section>
+    </div>
   </dialog>
 
   <dialog class="gd" data-dlg="settings" aria-labelledby="gd-settings-title">

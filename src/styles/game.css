@@ -530,3 +530,35 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gd-row-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .gd-row-actions small { color: var(--muted); font-size: .8rem; }
 .gd-row-actions { margin: 8px 0 4px; }
+
+/* ---------- Chamboule-tout ---------- */
+.game.is-fair .game-top, .game.is-fair .game-gauge, .game.is-fair .game-toasts, .game.is-fair .ks-hud, .game.is-fair .game-thief { display: none; }
+.game.is-fair .game-panel { opacity: .35; pointer-events: none; }
+.fair { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; }
+.fair[hidden] { display: none; }
+.fair-stage { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.fair-bar { position: relative; z-index: 2; }
+.fair-panel, .fair-result { position: relative; z-index: 2; }
+.fair-label { margin: 10px 0 6px; font-family: var(--font-label); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.fair-bets { display: flex; flex-wrap: wrap; gap: 6px; }
+.fair-stats { margin: 10px 0 0; font-size: .82rem; color: var(--muted); }
+.fair-result { display: block; text-align: center; }
+.fair-result .game-actions { justify-content: center; }
+.fair-cross { position: absolute; z-index: 3; width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: none;
+  border: 2px solid #ffd23f; border-radius: 50%; box-shadow: 0 0 10px rgba(0,0,0,.6), inset 0 0 6px rgba(0,0,0,.4); }
+.fair-cross::before, .fair-cross::after { content: ''; position: absolute; background: #ffd23f; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.fair-cross::before { width: 2px; height: 60px; }
+.fair-cross::after { width: 60px; height: 2px; }
+.fair-hud { position: absolute; z-index: 3; inset: auto 12px 12px 12px; pointer-events: none; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; }
+.fair-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 14px; background: rgba(19,17,16,.85); border: 1px solid var(--line); font-family: var(--font-label); font-size: .82rem; text-transform: uppercase; letter-spacing: .05em; }
+.fair-info strong { color: var(--accent); font-size: 1.1rem; }
+.fair-gain { color: #9fd18b; }
+.fair-balls { display: inline-flex; gap: 5px; }
+.fair-balls i { width: 14px; height: 14px; border-radius: 50%; background: #3a3430; }
+.fair-balls i.on { background: radial-gradient(circle at 35% 35%, #fff, #b3261e); }
+.fair-power { --p: 0; position: relative; width: 26px; height: 160px; background: rgba(19,17,16,.85); border: 1px solid var(--line); grid-row: span 2; }
+.fair-sweet { position: absolute; left: 0; right: 0; bottom: 66%; height: 12%; background: rgba(159, 209, 139, .35); border-top: 2px solid #9fd18b; border-bottom: 2px solid #9fd18b; }
+.fair-fill { position: absolute; left: 4px; right: 4px; bottom: 0; height: calc(var(--p) * 100%); background: linear-gradient(#ffd23f, #ff6300); }
+.fair-hint { grid-column: 1; margin: 0; padding: 6px 10px; background: rgba(19,17,16,.75); font-size: .85rem; justify-self: start; }
+.gp-fair { border-color: #ffd23f !important; }
+@media (max-width: 860px) { .fair-power { height: 120px; } .fair-info { font-size: .72rem; } }

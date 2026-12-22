@@ -77,6 +77,11 @@ exports[`références figées > constantes d’équilibrage 1`] = `
     "commisCooldown": 0,
     "customers": [],
     "dayEarned": 0,
+    "fair": {
+      "net": 0,
+      "played": 0,
+      "won": 0,
+    },
     "freshLog": 0,
     "fridge": {
       "epaule": 0,

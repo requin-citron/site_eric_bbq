@@ -280,6 +280,11 @@ export class FeteSquare {
     board.position.set(0, 2.25, 1.9);
     g.add(board);
     this.group.add(g);
+    if (label === 'CHAMBOULE-TOUT') {
+      // Cliquable (et donc exclu de la fusion des objets fixes)
+      g.userData.dynamic = true;
+      g.traverse((o) => { o.userData.pick = { action: 'fair' }; o.userData.label = 'Chamboule-tout : tenter sa chance'; });
+    }
     // Ampoules le long du lambrequin
     g.updateMatrixWorld(true);
     for (let i = 0; i <= 10; i++) {

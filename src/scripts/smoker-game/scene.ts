@@ -9,6 +9,7 @@ import { FeteSquare, makeFigure } from './decor';
 import { Dojo } from './dojo';
 import { Cloud, type Particle } from './particles';
 import { Nuke } from './nuke';
+import { Fair } from './fair';
 import { PRODUCTS, ZONE, isOpen, slotCount, statusOf, type ProductId, type State } from './game';
 
 export type Pick =
@@ -17,7 +18,8 @@ export type Pick =
   | { action: 'meat'; slot: number }
   | { action: 'customer'; id: number }
   | { action: 'none' }
-  | { action: 'thief' };
+  | { action: 'thief' }
+  | { action: 'fair' };
 
 const R = 0.75;       // rayon du fût
 const L = 2.6;        // longueur du fût
@@ -83,7 +85,9 @@ export class SmokerScene {
   private renderPass: RenderPass;
   /** Le dojo (créé à la première visite). */
   dojo: Dojo | null = null;
-  mode: 'square' | 'dojo' | 'brawl' | 'nuke' = 'square';
+  mode: 'square' | 'dojo' | 'brawl' | 'nuke' | 'fair' = 'square';
+  /** Le stand de chamboule-tout (créé à la première visite). */
+  fair: Fair | null = null;
   private nuke: Nuke | null = null;
   /** Arène de combat installée sur la place, devant le fumoir (créée au premier voleur affronté). */
   brawl: Dojo | null = null;
@@ -194,6 +198,7 @@ export class SmokerScene {
     this.dojo?.resize(w / h);
     this.brawl?.resize(w / h);
     this.nuke?.resize(w / h);
+    this.fair?.resize(w / h);
   }
 
   private pick(e: PointerEvent) {
@@ -617,8 +622,12 @@ export class SmokerScene {
   }
 
   /** Téléporte la caméra au dojo, ou ramène sur la place. */
-  setMode(mode: 'square' | 'dojo' | 'brawl') {
+  setMode(mode: 'square' | 'dojo' | 'brawl' | 'fair') {
     const { clientWidth: w, clientHeight: h } = this.container;
+    if (mode === 'fair' && !this.fair) {
+      this.fair = new Fair();
+      if (w && h) this.fair.resize(w / h);
+    }
     if (mode === 'dojo' && !this.dojo) {
       this.dojo = new Dojo();
       if (w && h) this.dojo.resize(w / h);
@@ -633,8 +642,8 @@ export class SmokerScene {
     this.controls.enabled = mode === 'square';
     if (this.brawl) this.brawl.root.visible = mode === 'brawl';
     if (this.thiefFig) this.thiefFig.visible = mode !== 'brawl';
-    this.renderPass.scene = mode === 'dojo' ? this.dojo!.scene : this.scene;
-    this.renderPass.camera = mode === 'dojo' ? this.dojo!.camera : mode === 'brawl' ? this.brawl!.camera : this.camera;
+    this.renderPass.scene = mode === 'dojo' ? this.dojo!.scene : mode === 'fair' ? this.fair!.scene : this.scene;
+    this.renderPass.camera = mode === 'dojo' ? this.dojo!.camera : mode === 'fair' ? this.fair!.camera : mode === 'brawl' ? this.brawl!.camera : this.camera;
     this.onHover(null, 0, 0);
   }
 
@@ -709,6 +718,11 @@ export class SmokerScene {
   update(s: State, dt: number, t: number) {
     if (this.mode === 'dojo' && this.dojo) {
       this.dojo.update(dt);
+      this.composer.render();
+      return;
+    }
+    if (this.mode === 'fair' && this.fair) {
+      this.fair.update(dt);
       this.composer.render();
       return;
     }

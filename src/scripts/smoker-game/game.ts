@@ -130,6 +130,7 @@ export interface State {
   billets: boolean;      // Pluie de billets (jusqu'à la fin de la série)
   nukeReady: boolean;    // la bombe peut être lancée
   nuked: boolean;        // la place a été atomisée : partie terminée
+  fair: { played: number; won: number; net: number }; // chamboule-tout : parties, gagnées, bilan (€)
   messages: Message[];
   nextId: number;
 }
@@ -142,7 +143,7 @@ export function createState(): State {
     upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
     fridge: { saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 },
     martial: { bjj: { unlocked: false, level: 0 }, muay: { unlocked: false, level: 0 }, mma: { unlocked: false, level: 0 } },
-    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, bodyguard: false, billets: false, nukeReady: false, nuked: false,
+    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, bodyguard: false, billets: false, nukeReady: false, nuked: false, fair: { played: 0, won: 0, net: 0 },
     messages: [], nextId: 1,
   };
 }
@@ -522,6 +523,27 @@ export function resolveFight(s: State, accuracy: number): { won: boolean; bounty
   const label = lootOf(s, t).label;
   theft(s);
   return { won: false, bounty: 0, label };
+}
+
+/* ---------- Chamboule-tout (pari) ---------- */
+
+/** Mise : retirée de la caisse au début de la partie. */
+export function fairBet(s: State, bet: number): boolean {
+  if (!(bet > 0) || s.money < bet) return false;
+  s.money -= bet;
+  s.fair.played += 1;
+  s.fair.net -= bet;
+  return true;
+}
+
+/** Fin de partie : gain = mise × multiplicateur (×3 pour 6 boîtes, ×1,5 pour 5, remboursé pour 4). */
+export function fairSettle(s: State, bet: number, knocked: number, mult: number): number {
+  const gain = Math.round(bet * mult);
+  s.money += gain;
+  s.fair.net += gain;
+  if (mult > 1) s.fair.won += 1;
+  say(s, mult > 1 ? `Chamboule-tout : ${knocked} boîtes, +${gain} € !` : mult === 1 ? 'Chamboule-tout : mise remboursée.' : `Chamboule-tout : perdu (${bet} €).`, mult > 1 ? 'good' : mult === 1 ? 'info' : 'bad');
+  return gain;
 }
 
 /** La bombe : la partie est terminée (il faudra en recommencer une). */

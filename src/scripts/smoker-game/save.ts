@@ -21,6 +21,7 @@ export function revive(raw: unknown): State | null {
     ...base, ...o,
     upg: { ...base.upg, ...o.upg },
     fridge: { ...base.fridge, ...o.fridge },
+    fair: { ...base.fair, ...o.fair },
     martial: {
       bjj: { ...base.martial.bjj, ...o.martial?.bjj },
       muay: { ...base.martial.muay, ...o.martial?.muay },

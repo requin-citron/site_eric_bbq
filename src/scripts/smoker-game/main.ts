@@ -7,6 +7,7 @@ import {
 } from './game';
 import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
+import { setupFair } from './fair-ui';
 import { BOSSES, COMBAT, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
@@ -57,6 +58,14 @@ function start(root: HTMLElement) {
     save: () => save(s, history, saveKey),
   });
   let treeTab: 'base' | 'combat' | 'streak' = 'base';
+  const fair = setupFair({
+    root, scene,
+    state: () => s,
+    pause: () => { const v = speed; setSpeed(0); return v; },
+    resume: (v) => setSpeed(v),
+    refresh: () => refresh(true),
+    save: () => save(s, history, saveKey),
+  });
 
   /* ---------- Actions ---------- */
 
@@ -67,6 +76,7 @@ function start(root: HTMLElement) {
     else if (p.action === 'meat') pullMeat(s, p.slot);
     else if (p.action === 'customer') serve(s, p.id);
     else if (p.action === 'thief' && s.thief) dojo.fight();
+    else if (p.action === 'fair') fair.open();
     refresh(true);
   }
 
@@ -96,6 +106,7 @@ function start(root: HTMLElement) {
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
       case 'start': $('[data-intro]').hidden = true; setSpeed(1); break;
+      case 'open-fair': if (!dojo.isOpen() && !s.nuked) fair.open(); break;
       case 'open-streak': treeTab = 'streak'; for (const k of ['tree', 'ctree', 'streakTree']) delete keys[k]; openDialog('tree'); break;
       case 'nuke':
         if (!s.nukeReady) break;
@@ -142,7 +153,8 @@ function start(root: HTMLElement) {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!$('[data-intro]').hidden || !$('[data-over]').hidden || !$('[data-phase2]').hidden || !$('[data-nuke-end]').hidden || scene.mode === 'nuke') return;
     const k = e.key.toLowerCase();
-    if (root.querySelector('dialog[open]') || dojo.isOpen()) return;
+    if (root.querySelector('dialog[open]') || dojo.isOpen() || fair.isOpen()) return;
+    if (k === 't') { fair.open(); return; }
     if (k === 'a') { openDialog('shop'); return; }
     if (k === 'u') { openDialog('tree'); return; }
     if (k === 's') { openDialog('settings'); return; }
@@ -357,7 +369,7 @@ function start(root: HTMLElement) {
     // Voleur en approche : carte d'alerte au-dessus de la scène
     const th = s.thief;
     const alertBox = $('[data-thief]');
-    alertBox.hidden = !th || dojo.isOpen() || scene.mode === 'nuke';
+    alertBox.hidden = !th || dojo.isOpen() || fair.isOpen() || scene.mode === 'nuke';
     alertBox.classList.toggle('is-boss', !!th?.boss);
     // Série de victoires (phase 2)
     field('streak').hidden = !inPhase2(s);
@@ -685,5 +697,6 @@ function start(root: HTMLElement) {
     saveNow() { save(s, history, saveKey); },
     saveKey: saveKey ?? 'low-slow-tycoon-save',
     dojo,
+    fair,
   };
 }

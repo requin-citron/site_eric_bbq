@@ -208,6 +208,14 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
+    id: 'chamboule', title: 'Chamboule-tout',
+    tools: [
+      act('Ouvrir le stand', (api) => api.fair.open()),
+      act('Fermer le stand', (api) => api.fair.close()),
+      edit('Remettre le bilan à zéro', (s) => { s.fair = { played: 0, won: 0, net: 0 }; }),
+    ],
+  },
+  {
     id: 'ecrans', title: 'Écrans et menus',
     tools: [
       act('Écran de faillite', (api) => { api.mutate((s) => { s.over = true; }); api.gameOver(); }),

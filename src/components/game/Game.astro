@@ -45,6 +45,32 @@ const { saveKey } = Astro.props;
       </button>
       <ol class="ks-list" data-ks-list></ol>
     </aside>
+    <div class="fair" data-fair hidden>
+      <div class="fair-stage" data-fair-stage></div>
+      <header class="dojo-bar fair-bar">
+        <strong>Chamboule-tout</strong>
+        <span class="dojo-money" data-fair-money></span>
+        <button type="button" class="btn btn-ghost btn-sm" data-fair-exit>Retour au fumoir</button>
+      </header>
+      <div class="fair-cross" data-fair-cross hidden aria-hidden="true"></div>
+      <div class="dojo-panel fair-panel" data-fair-bet>
+        <p class="dojo-intro" data-fair-rules></p>
+        <p class="fair-label">Ta mise</p>
+        <div class="fair-bets" data-fair-bets></div>
+        <p class="fair-stats" data-fair-stats></p>
+      </div>
+      <div class="fair-hud" data-fair-hud hidden>
+        <div class="fair-info">
+          <span data-fair-bet-label></span>
+          <span class="fair-balls" data-fair-balls></span>
+          <span>Boîtes : <strong data-fair-down></strong></span>
+          <span class="fair-gain" data-fair-gain></span>
+        </div>
+        <div class="fair-power" data-fair-power aria-label="Puissance"><span class="fair-sweet"></span><span class="fair-fill"></span></div>
+        <p class="fair-hint" data-fair-hint>Vise, maintiens pour la puissance, relâche dans la zone verte.</p>
+      </div>
+      <div class="dojo-panel dojo-result fair-result" data-fair-result hidden></div>
+    </div>
     <div class="game-toasts" data-toasts aria-live="polite"></div>
     <div class="tp-flash" data-tp aria-hidden="true"></div>
 
@@ -139,6 +165,7 @@ const { saveKey } = Astro.props;
       <div class="gp-row">
         <button type="button" class="btn btn-primary" data-act="open" data-arg="shop">Acheter <kbd>A</kbd></button>
         <button type="button" class="btn btn-ghost" data-act="open" data-arg="tree">Améliorations <span class="gp-count" data-f="treeCount"></span> <kbd>U</kbd></button>
+        <button type="button" class="btn btn-ghost gp-fair" data-act="open-fair">🎯 Chamboule-tout <kbd>T</kbd></button>
         <button type="button" class="btn btn-primary gp-nuke" data-act="nuke" data-f="nukeBtn" hidden>☢ Lancer la bombe</button>
         <button type="button" class="btn btn-ghost gp-dojo" data-act="open-dojo" data-f="dojoBtn" hidden>🥋 Dojo <kbd>D</kbd></button>
       </div>

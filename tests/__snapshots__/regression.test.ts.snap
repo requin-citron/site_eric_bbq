@@ -2,7 +2,6 @@
 
 exports[`références figées > constantes d’équilibrage 1`] = `
 {
-  "goal": 2500,
   "logPacks": [
     {
       "cost": 10,
@@ -88,6 +87,20 @@ exports[`références figées > constantes d’équilibrage 1`] = `
     "lid": false,
     "logs": 8,
     "lost": 0,
+    "martial": {
+      "bjj": {
+        "level": 0,
+        "unlocked": false,
+      },
+      "mma": {
+        "level": 0,
+        "unlocked": false,
+      },
+      "muay": {
+        "level": 0,
+        "unlocked": false,
+      },
+    },
     "messages": [],
     "money": 150,
     "nextId": 1,
@@ -102,10 +115,12 @@ exports[`références figées > constantes d’équilibrage 1`] = `
       null,
     ],
     "smokeQ": -1,
+    "staffCooldown": 0,
     "stock": [],
     "temp": 18,
     "totalEarned": 0,
     "upg": {
+      "apprenti": false,
       "commis": false,
       "insul": false,
       "oak": false,
@@ -113,11 +128,12 @@ exports[`références figées > constantes d’équilibrage 1`] = `
       "racks1": false,
       "racks2": false,
       "sauce": false,
+      "second": false,
+      "serveur": false,
       "totem": false,
       "word": false,
     },
     "vent": 0.5,
-    "won": false,
   },
   "upgrades": [
     {
@@ -164,6 +180,21 @@ exports[`références figées > constantes d’équilibrage 1`] = `
       "cost": 300,
       "id": "sauce",
       "requires": "totem",
+    },
+    {
+      "cost": 1500,
+      "id": "apprenti",
+      "requires": undefined,
+    },
+    {
+      "cost": 1800,
+      "id": "second",
+      "requires": "apprenti",
+    },
+    {
+      "cost": 2000,
+      "id": "serveur",
+      "requires": "second",
     },
   ],
   "zone": {

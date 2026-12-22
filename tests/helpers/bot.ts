@@ -1,6 +1,9 @@
 // Un joueur automatique, pour vérifier l'équilibrage du jeu.
 import * as G from '../../src/scripts/smoker-game/game';
 
+/** Repère d'équilibrage : une partie « normale » doit permettre d'encaisser ça en moins d'une heure. */
+export const TARGET = 2500;
+
 export interface BotResult { days: number; earned: number; served: number; lost: number; rep: number; avgQuality: number; minutesAtX1: number; over: boolean; won: boolean; tempMin: number; tempMax: number }
 
 /**
@@ -12,7 +15,7 @@ export function playBot(reactEvery: number, maxDays = 30): BotResult {
   const order: G.ProductId[] = ['ribs', 'poitrine', 'saucisses', 'epaule', 'filet'];
   const qualities: number[] = [];
   let next = 0, tempMin = Infinity, tempMax = -Infinity;
-  while (!s.over && s.totalEarned < G.GOAL && s.clock < 24 * maxDays) {
+  while (!s.over && s.totalEarned < TARGET && s.clock < 24 * maxDays) {
     G.step(s, dh);
     s.messages.length = 0;
     if (s.clock > 11) { tempMin = Math.min(tempMin, s.temp); tempMax = Math.max(tempMax, s.temp); }
@@ -44,6 +47,6 @@ export function playBot(reactEvery: number, maxDays = 30): BotResult {
     days: +(s.clock / 24).toFixed(2), earned: s.totalEarned, served: s.served, lost: s.lost, rep: +s.rep.toFixed(2),
     avgQuality: qualities.reduce((a, b) => a + b, 0) / Math.max(1, qualities.length),
     minutesAtX1: (s.clock - 8) * 12 / 60, // 1 h de jeu = 12 s réelles en ×1
-    over: s.over, won: s.totalEarned >= G.GOAL, tempMin, tempMax,
+    over: s.over, won: s.totalEarned >= TARGET, tempMin, tempMax,
   };
 }

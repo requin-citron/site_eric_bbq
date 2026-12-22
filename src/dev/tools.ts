@@ -57,11 +57,11 @@ export const SCENARIOS: Record<string, () => State> = {
     s.stock.push({ uid: s.nextId++, product: 'saucisses', quality: 0.9, age: 0 });
     return s;
   },
-  'Presque gagné (2 490 €)': () => {
+  'Prêt pour l’automatisation (6 000 €)': () => {
     const s = G.createState();
-    s.clock = 13; s.fuel = 50; s.temp = 120; s.totalEarned = 2490; s.money = 900; s.rep = 4.5;
-    s.stock.push({ uid: s.nextId++, product: 'ribs', quality: 1, age: 0 });
-    spawnCustomer(s, 'ribs');
+    for (const u of G.UPGRADES) if (u.branch !== 'auto') s.upg[u.id] = true;
+    syncSlots(s);
+    s.clock = 24 * 5 + 12; s.money = 6000; s.totalEarned = 4000; s.rep = 4.5; s.fuel = 60; s.temp = 120; s.logs = 30;
     return s;
   },
   'Faillite imminente': () => {
@@ -70,12 +70,19 @@ export const SCENARIOS: Record<string, () => State> = {
     s.fridge = { saucisses: 0, filet: 0, ribs: 0, poitrine: 0, epaule: 0 };
     return s;
   },
-  'Fin de partie, tout débloqué': () => {
+  'Équipe complète (tout débloqué)': () => {
     const s = G.createState();
     unlockAll(s, true);
     s.clock = 24 * 3 + 19; s.money = 1200; s.totalEarned = 1900; s.rep = 5; s.fuel = 70; s.temp = 118; s.logs = 30;
     for (const id of G.PRODUCT_IDS) placeMeat(s, id, 50 + Math.random() * 40);
     for (let i = 0; i < 5; i++) spawnCustomer(s, G.PRODUCT_IDS[i]);
+    return s;
+  },
+  'Dojo ouvert (tout inscrit, 20 000 €)': () => {
+    const s = G.createState();
+    unlockAll(s, true);
+    for (const c of G.COMBAT) s.martial[c.id].unlocked = true;
+    s.clock = 24 * 8 + 15; s.money = 20000; s.totalEarned = 15000; s.rep = 5; s.fuel = 60; s.temp = 120; s.logs = 40;
     return s;
   },
   'Nuit, stand fermé': () => {
@@ -116,6 +123,7 @@ export const SECTIONS: Section[] = [
       { kind: 'number', label: 'Réputation (0–5)', min: 0, max: 5, step: 0.1, get: (s) => +s.rep.toFixed(1), set: (s, v) => { s.rep = v; } },
       edit('+100 €', (s) => { s.money += 100; }),
       edit('+1 000 €', (s) => { s.money += 1000; }),
+      edit('+5 000 €', (s) => { s.money += 5000; }),
     ],
   },
   {
@@ -158,13 +166,28 @@ export const SECTIONS: Section[] = [
     tools: [
       edit('Tout débloquer', (s) => unlockAll(s, true)),
       edit('Tout verrouiller', (s) => unlockAll(s, false)),
+      edit('Embaucher toute l’équipe', (s) => { s.upg.apprenti = s.upg.second = s.upg.serveur = true; }),
       ...G.UPGRADES.map((u): Tool => ({ kind: 'toggle', label: u.name, get: (s) => s.upg[u.id], set: (s, v) => { s.upg[u.id] = v; syncSlots(s); } })),
+    ],
+  },
+  {
+    id: 'combat', title: 'Combat et dojo',
+    tools: [
+      edit('Compléter l’arbre du fumoir', (s) => unlockAll(s, true), 'Condition pour voir la voie du combattant'),
+      edit('Inscrire à tout', (s) => { for (const c of G.COMBAT) s.martial[c.id].unlocked = true; }),
+      edit('Tout désinscrire', (s) => { for (const c of G.COMBAT) s.martial[c.id] = { unlocked: false, level: 0 }; }),
+      edit('Niveau max partout', (s) => { for (const c of G.COMBAT) s.martial[c.id] = { unlocked: true, level: G.MAX_LEVEL }; }),
+      ...G.COMBAT.map((c): Tool => ({ kind: 'toggle', label: `Inscrit : ${c.name}`, get: (s) => s.martial[c.id].unlocked, set: (s, v) => { s.martial[c.id].unlocked = v; } })),
+      ...G.COMBAT.map((c): Tool => ({ kind: 'number', label: `Niveau ${c.name} (0–5)`, min: 0, max: G.MAX_LEVEL, step: 1, get: (s) => s.martial[c.id].level, set: (s, v) => { s.martial[c.id].level = Math.max(0, Math.min(G.MAX_LEVEL, Math.round(v))); } })),
+      act('Aller au dojo', (api) => { api.mutate((s) => { if (!G.hasDojo(s)) s.martial.bjj.unlocked = true; }); api.dojo.open(); }),
+      act('Quitter le dojo', (api) => api.dojo.close()),
+      act('QTE : réussir la technique', (api) => (api.dojo.autoPress(true) ? 'Technique réussie' : 'Aucune technique en cours')),
+      act('QTE : rater la technique', (api) => (api.dojo.autoPress(false) ? 'Technique ratée' : 'Aucune technique en cours')),
     ],
   },
   {
     id: 'ecrans', title: 'Écrans et menus',
     tools: [
-      act('Écran de victoire', (api) => { api.mutate((s) => { s.totalEarned = Math.max(s.totalEarned, G.GOAL); }); api.victory(); }),
       act('Écran de faillite', (api) => { api.mutate((s) => { s.over = true; }); api.gameOver(); }),
       act('Masquer les écrans', (api) => { api.mutate((s) => { s.over = false; }); api.hideOverlays(); }),
       act('Menu Acheter', (api) => api.openDialog('shop')),

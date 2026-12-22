@@ -50,14 +50,15 @@ describe('sauvegarde', () => {
 
   it('une sauvegarde ancienne sans les champs récents reçoit leurs valeurs par défaut', () => {
     const old: Record<string, unknown> = { ...G.createState() };
-    delete old.fridge; delete old.won; delete old.playSeconds;
+    delete old.fridge; delete old.playSeconds; delete old.staffCooldown;
     (old as { upg: Record<string, boolean> }).upg = { oak: true }; // ancien format incomplet
     const s = revive(old)!;
     expect(s.fridge).toEqual(G.createState().fridge);
-    expect(s.won).toBe(false);
+    expect(s.staffCooldown).toBe(0);
     expect(s.playSeconds).toBe(0);
     expect(s.upg.oak).toBe(true);
     expect(s.upg.sauce).toBe(false);
+    expect(s.upg.serveur).toBe(false); // compétence ajoutée après coup
   });
 
   it('revive rejette ce qui n’est pas une partie', () => {

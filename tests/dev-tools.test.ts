@@ -21,11 +21,11 @@ function fakeApi(): Api & { calls: string[] } {
     setSpeed(v: number) { calls.push(`speed:${v}`); },
     newGame() { state = G.createState(); calls.push('newGame'); },
     restore() {},
-    victory() { calls.push('victory'); },
     gameOver() { calls.push('gameOver'); },
     openDialog(name: string) { calls.push(`dialog:${name}`); },
     hideOverlays() { calls.push('hide'); },
     saveNow() { calls.push('save'); },
+    dojo: { open() { calls.push('dojo:open'); }, close() { calls.push('dojo:close'); }, isOpen: () => false, autoPress: () => false },
   };
   return api as unknown as Api & { calls: string[] };
 }
@@ -55,10 +55,9 @@ describe('scénarios', () => {
     expectValid(s);
   });
 
-  it('« Presque gagné » franchit l’objectif en servant le client', () => {
-    const s = SCENARIOS['Presque gagné (2 490 €)']();
-    G.serve(s, s.customers[0].id);
-    expect(s.totalEarned).toBeGreaterThanOrEqual(G.GOAL);
+  it('« Prêt pour l’automatisation » permet d’embaucher toute l’équipe', () => {
+    const s = SCENARIOS['Prêt pour l’automatisation (6 000 €)']();
+    for (const id of ['apprenti', 'second', 'serveur'] as const) expect(G.buyUpgrade(s, id)).toBe(true);
   });
 
   it('« Faillite imminente » finit en faillite', () => {
@@ -92,12 +91,12 @@ describe('outils du menu', () => {
     expectValid(api.state);
   });
 
-  it('écran de victoire : l’objectif est atteint puis l’écran s’affiche', () => {
+  it('écran de faillite : l’écran s’affiche', () => {
     const api = fakeApi();
-    const tool = SECTIONS.find((s) => s.id === 'ecrans')!.tools.find((t) => t.label === 'Écran de victoire')!;
+    const tool = SECTIONS.find((s) => s.id === 'ecrans')!.tools.find((t) => t.label === 'Écran de faillite')!;
     if (tool.kind === 'action') tool.run(api);
-    expect(api.state.totalEarned).toBeGreaterThanOrEqual(G.GOAL);
-    expect(api.calls).toContain('victory');
+    expect(api.state.over).toBe(true);
+    expect(api.calls).toContain('gameOver');
   });
 });
 

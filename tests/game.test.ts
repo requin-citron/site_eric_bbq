@@ -25,7 +25,6 @@ describe('état initial', () => {
     expect(G.slotCount(s)).toBe(4);
     expect(s.fridge).toEqual({ saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 });
     expect(s.over).toBe(false);
-    expect(s.won).toBe(false);
   });
 });
 
@@ -192,13 +191,14 @@ describe('la viande', () => {
     expect(rise(66)).toBeLessThan(rise(55) * 0.4);
   });
 
-  it('prévient quand une pièce est à point', () => {
+  it('ne prévient PAS quand une pièce est à point ou sèche (sans sonde, il faut aller voir)', () => {
     const s = G.createState();
-    s.fuel = 60; s.temp = 120;
+    s.fuel = 60; s.temp = 140;
     s.slots[0] = { ...meat('saucisses', -0.5), smoke: 1 };
-    run(s, 0.2);
+    run(s, 3);
     expect(s.slots[0]!.ready).toBe(true);
-    expect(s.messages.some((m) => m.text.includes('à point'))).toBe(true);
+    expect(s.slots[0]!.dry).toBe(true);
+    expect(s.messages.some((m) => /point|sèch|sech/i.test(m.text))).toBe(false);
   });
 });
 
@@ -339,7 +339,101 @@ describe('achats et arbre de compétences', () => {
   });
 });
 
-describe('fin de partie', () => {
+describe('automatisation (employés)', () => {
+  const ready = (product: G.ProductId): G.Meat => ({ uid: 77, product, temp: G.PRODUCTS[product].target + 3, smoke: 1, smokeW: 1, burn: 0, hours: 5, ready: true, dry: false });
+  const auto = () => { const s = G.createState(); s.fuel = 60; s.temp = 120; return s; };
+
+  it('branche de fin de jeu : 3 employés à 1 500 € et plus, dans l’ordre', () => {
+    const s = G.createState();
+    s.money = 100_000;
+    expect(G.buyUpgrade(s, 'second')).toBe(false);
+    expect(G.buyUpgrade(s, 'apprenti')).toBe(true);
+    expect(G.buyUpgrade(s, 'second')).toBe(true);
+    expect(G.buyUpgrade(s, 'serveur')).toBe(true);
+    expect(s.money).toBe(100_000 - 1500 - 1800 - 2000);
+  });
+
+  it('sans employé, rien ne se fait tout seul', () => {
+    const s = auto();
+    s.slots[0] = ready('ribs');
+    run(s, 0.5);
+    expect(s.slots[0]).not.toBeNull();
+    expect(s.stock).toHaveLength(0);
+  });
+
+  it('l’apprenti sort les pièces à point, même couvercle fermé', () => {
+    const s = auto();
+    s.upg.apprenti = true;
+    s.slots[0] = ready('ribs');
+    s.slots[1] = { ...ready('epaule'), temp: 40, ready: false }; // pas cuite : on n'y touche pas
+    run(s, 0.2);
+    expect(s.lid).toBe(false);
+    expect(s.slots[0]).toBeNull();
+    expect(s.slots[1]).not.toBeNull();
+    expect(s.stock.map((x) => x.product)).toEqual(['ribs']);
+    expect(s.stock[0].quality).toBeGreaterThan(0.9);
+  });
+
+  it('le second remplit la grille avec le frigo, puis rachète quand il est vide', () => {
+    const s = auto();
+    s.upg.second = true;
+    s.fridge = { saucisses: 1, filet: 0, ribs: 0, poitrine: 0, epaule: 0 };
+    const money = s.money;
+    run(s, 0.2);
+    expect(s.slots.every(Boolean)).toBe(true);
+    expect(s.fridge.saucisses).toBe(0);
+    expect(s.money).toBeLessThan(money); // il a acheté le reste
+  });
+
+  it('le second lance en priorité ce qu’un client attend', () => {
+    const s = auto();
+    s.customers.push({ id: 5, product: 'filet', patience: 3, max: 3.5 });
+    expect(G.nextToCook(s)).toBe('filet');
+    s.stock.push({ uid: 1, product: 'filet', quality: 1, age: 0 });
+    expect(G.nextToCook(s)).not.toBe('filet');
+  });
+
+  it('le second n’achète pas s’il n’y a pas de quoi', () => {
+    const s = auto();
+    s.upg.second = true; s.money = 5;
+    s.fridge = { saucisses: 0, filet: 0, ribs: 0, poitrine: 0, epaule: 0 };
+    run(s, 0.2);
+    expect(s.slots.every((m) => m === null)).toBe(true);
+    expect(s.money).toBe(5);
+  });
+
+  it('le serveur sert les clients dès que la pièce est au chaud', () => {
+    const s = auto();
+    s.upg.serveur = true; s.clock = 12;
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    s.stock.push({ uid: 1, product: 'ribs', quality: 1, age: 0 });
+    s.customers.push({ id: 5, product: 'ribs', patience: 3, max: 3.5 }, { id: 6, product: 'epaule', patience: 3, max: 3.5 });
+    run(s, 0.2);
+    expect(s.served).toBe(1);
+    expect(s.customers.map((c) => c.id)).toEqual([6]);
+  });
+
+  it('avec toute l’équipe, le stand tourne seul (il suffit d’entretenir le feu)', () => {
+    seedRandom(11);
+    const s = auto();
+    s.upg.apprenti = s.upg.second = s.upg.serveur = true;
+    s.clock = 9; s.money = 300;
+    run(s, 24, keepFire);
+    expect(s.served).toBeGreaterThan(5);
+    expect(s.totalEarned).toBeGreaterThan(200);
+  });
+});
+
+describe('pas de fin de partie par victoire', () => {
+  it('le jeu continue quel que soit le montant encaissé', () => {
+    const s = G.createState();
+    s.totalEarned = 1_000_000;
+    run(s, 1);
+    expect(s.over).toBe(false);
+  });
+});
+
+describe('faillite', () => {
   it('faillite quand il ne reste plus rien pour relancer', () => {
     const s = G.createState();
     s.money = 1; s.logs = 0; s.fuel = 0;

@@ -33,6 +33,25 @@ const { saveKey } = Astro.props;
     </div>
 
     <div class="game-toasts" data-toasts aria-live="polite"></div>
+    <div class="tp-flash" data-tp aria-hidden="true"></div>
+
+    <div class="dojo" data-dojo hidden>
+      <header class="dojo-bar">
+        <strong>Dojo du Cochon Fumé</strong>
+        <span class="dojo-money" data-dojo-money></span>
+        <button type="button" class="btn btn-ghost btn-sm" data-dojo-exit>Retour au fumoir</button>
+      </header>
+      <div class="dojo-panel" data-dojo-menu></div>
+      <div class="dojo-qte" data-dojo-qte hidden>
+        <p class="qte-move" data-qte-move></p>
+        <div class="qte-key" data-qte-key></div>
+        <p class="qte-feedback" data-qte-feedback></p>
+        <p class="qte-dots" data-qte-dots></p>
+        <div class="qte-pad" data-qte-pad></div>
+        <p class="qte-help">Flèches, ZQSD ou WASD. Sur téléphone, le pavé.</p>
+      </div>
+      <div class="dojo-panel dojo-result" data-dojo-result hidden></div>
+    </div>
     <div class="game-tip" data-tip hidden></div>
 
     <div class="game-overlay" data-intro>
@@ -79,6 +98,7 @@ const { saveKey } = Astro.props;
       <div class="gp-row">
         <button type="button" class="btn btn-primary" data-act="open" data-arg="shop">Acheter <kbd>A</kbd></button>
         <button type="button" class="btn btn-ghost" data-act="open" data-arg="tree">Améliorations <span class="gp-count" data-f="treeCount"></span> <kbd>U</kbd></button>
+        <button type="button" class="btn btn-ghost gp-dojo" data-act="open-dojo" data-f="dojoBtn" hidden>🥋 Dojo <kbd>D</kbd></button>
       </div>
     </section>
 
@@ -127,7 +147,12 @@ const { saveKey } = Astro.props;
       <span class="gd-money" data-f="dlgMoney"></span>
       <button type="button" class="gd-close" data-act="close" aria-label="Fermer">✕</button>
     </header>
+    <div class="tree-tabs" role="tablist">
+      <button type="button" role="tab" data-tree-tab="base" aria-selected="true">Le fumoir</button>
+      <button type="button" role="tab" data-tree-tab="combat" aria-selected="false" data-f="combatTab">Voie du combattant</button>
+    </div>
     <div class="gd-body tree" data-tree></div>
+    <div class="gd-body" data-tree-combat hidden></div>
     <p class="gd-foot">Chaque branche se débloque de haut en bas. Jeu en pause pendant ce menu.</p>
   </dialog>
 

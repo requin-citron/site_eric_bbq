@@ -6,6 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FeteSquare, makeFigure } from './decor';
+import { Dojo } from './dojo';
 import { PRODUCTS, ZONE, isOpen, slotCount, statusOf, type ProductId, type State } from './game';
 
 export type Pick =
@@ -76,6 +77,10 @@ export class SmokerScene {
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
   private decor: FeteSquare;
+  private renderPass: RenderPass;
+  /** Le dojo (créé à la première visite). */
+  dojo: Dojo | null = null;
+  mode: 'square' | 'dojo' = 'square';
   private embers: Puff[] = [];
   private staff: { id: 'apprenti' | 'second' | 'serveur'; g: THREE.Group; baseRot: number }[] = [];
   private emberTimer = 0;
@@ -139,7 +144,8 @@ export class SmokerScene {
 
     // Bloom : fait rayonner les ampoules, les fenêtres et la braise.
     this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.composer.addPass(this.renderPass);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.55, 0.82);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -147,12 +153,13 @@ export class SmokerScene {
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', (e) => { this.down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
     el.addEventListener('pointerup', (e) => {
+      if (this.mode === 'dojo') return;
       if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 6 || performance.now() - this.down.t > 500) return;
       const hit = this.pick(e);
       if (hit?.userData.pick) this.onPick(hit.userData.pick);
     });
     el.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
+      if (e.pointerType !== 'mouse' || this.mode === 'dojo') return;
       const hit = this.pick(e);
       this.hovered = hit?.userData.pick ? hit : null;
       el.style.cursor = this.hovered ? 'pointer' : 'grab';
@@ -174,6 +181,7 @@ export class SmokerScene {
     // Sur écran étroit, on recule pour garder le fumoir et le stand dans le cadre.
     this.camera.fov = w / h < 1 ? 58 : 42;
     this.camera.updateProjectionMatrix();
+    this.dojo?.resize(w / h);
   }
 
   private pick(e: PointerEvent) {
@@ -423,9 +431,10 @@ export class SmokerScene {
     const apron = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 });
     const cap = new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.6 });
     const spots = [
-      { id: 'apprenti' as const, pos: [-0.7, 0, 1.45], rot: Math.PI, label: 'Apprenti pitmaster : sort les pièces à point' },
-      { id: 'second' as const, pos: [0.55, 0, 1.5], rot: Math.PI + 0.3, label: 'Second de cuisine : remplit la grille' },
-      { id: 'serveur' as const, pos: [2.45, 0, 1.2], rot: Math.PI / 2, label: 'Serveur : sert les clients' },
+      // Derrière le fumoir, pour ne pas masquer la vue du joueur
+      { id: 'apprenti' as const, pos: [-0.6, 0, -1.45], rot: 0, label: 'Apprenti pitmaster : sort les pièces à point' },
+      { id: 'second' as const, pos: [0.7, 0, -1.5], rot: -0.25, label: 'Second de cuisine : remplit la grille' },
+      { id: 'serveur' as const, pos: [2.5, 0, 0.1], rot: Math.PI / 2, label: 'Serveur : sert les clients' },
     ];
     spots.forEach((sp, i) => {
       const g = makeFigure(500 + i * 7);
@@ -579,6 +588,20 @@ export class SmokerScene {
     return { mesh: g, mats };
   }
 
+  /** Téléporte la caméra au dojo, ou ramène sur la place. */
+  setMode(mode: 'square' | 'dojo') {
+    if (mode === 'dojo' && !this.dojo) {
+      this.dojo = new Dojo();
+      const { clientWidth: w, clientHeight: h } = this.container;
+      if (w && h) this.dojo.resize(w / h);
+    }
+    this.mode = mode;
+    this.controls.enabled = mode === 'square';
+    this.renderPass.scene = mode === 'dojo' ? this.dojo!.scene : this.scene;
+    this.renderPass.camera = mode === 'dojo' ? this.dojo!.camera : this.camera;
+    this.onHover(null, 0, 0);
+  }
+
   /** Vide les viandes et les clients affichés (nouvelle partie ou retour en arrière). */
   reset() {
     for (const e of this.meats.values()) this.scene.remove(e.mesh);
@@ -591,6 +614,11 @@ export class SmokerScene {
   /* ---------- Mise à jour ---------- */
 
   update(s: State, dt: number, t: number) {
+    if (this.mode === 'dojo' && this.dojo) {
+      this.dojo.update(dt, t);
+      this.composer.render();
+      return;
+    }
     // La fête : le manège tourne et la foule est là tant que le stand est ouvert.
     this.totem.visible = s.upg.totem;
     this.staff.forEach((m, i) => {

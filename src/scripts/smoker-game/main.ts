@@ -6,6 +6,8 @@ import {
   type MeatStatus, type ProductId, type State, type UpgradeId,
 } from './game';
 import { SmokerScene, type Pick } from './scene';
+import { setupDojo } from './dojo-ui';
+import { COMBAT, buyCombat, combatState, hasDojo, treeMaxed, type CombatId } from './game';
 import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
 export type GameApi = ReturnType<typeof start>;
@@ -46,6 +48,16 @@ function start(root: HTMLElement) {
     return;
   }
 
+  const dojo = setupDojo({
+    root, scene,
+    state: () => s,
+    pause: () => { const v = speed; setSpeed(0); return v; },
+    resume: (v) => setSpeed(v),
+    refresh: () => refresh(true),
+    save: () => save(s, history, saveKey),
+  });
+  let treeTab: 'base' | 'combat' = 'base';
+
   /* ---------- Actions ---------- */
 
   function onPick(p: Pick) {
@@ -75,6 +87,8 @@ function start(root: HTMLElement) {
       case 'buy-logs': buyLogs(s, Number(arg)); break;
       case 'buy-meat': buyMeat(s, arg as ProductId); break;
       case 'upgrade': buyUpgrade(s, arg as UpgradeId); break;
+      case 'combat': buyCombat(s, arg as CombatId); break;
+      case 'open-dojo': if (hasDojo(s)) dojo.open(); break;
       case 'open': openDialog(arg); break;
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
@@ -88,6 +102,12 @@ function start(root: HTMLElement) {
     refresh(true);
   });
 
+  root.querySelectorAll<HTMLElement>('[data-tree-tab]').forEach((b) => b.addEventListener('click', () => {
+    treeTab = b.dataset.treeTab as 'base' | 'combat';
+    for (const k of ['tree', 'ctree']) delete keys[k];
+    refresh(true);
+  }));
+
   const vent = $<HTMLInputElement>('[data-vent]');
   vent.addEventListener('input', () => { setVent(s, Number(vent.value) / 100); refresh(true); });
 
@@ -95,10 +115,11 @@ function start(root: HTMLElement) {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!$('[data-intro]').hidden || !$('[data-over]').hidden) return;
     const k = e.key.toLowerCase();
-    if (root.querySelector('dialog[open]')) return;
+    if (root.querySelector('dialog[open]') || dojo.isOpen()) return;
     if (k === 'a') { openDialog('shop'); return; }
     if (k === 'u') { openDialog('tree'); return; }
     if (k === 's') { openDialog('settings'); return; }
+    if (k === 'd' && hasDojo(s)) { dojo.open(); return; }
     if (k === 'b') addLog(s);
     else if (k === 'c') toggleLid(s);
     else if (k === ' ') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
@@ -293,6 +314,7 @@ function start(root: HTMLElement) {
 
     renderMenus();
     set(field('coach'), coach());
+    field('dojoBtn').hidden = !hasDojo(s);
     set(field('treeCount'), `${Object.values(s.upg).filter(Boolean).length}/${UPGRADES.length}`);
   }
 
@@ -320,7 +342,38 @@ function start(root: HTMLElement) {
       shop.querySelectorAll<HTMLButtonElement>('[data-cost]').forEach((b) => { b.disabled = s.money < Number(b.dataset.cost); });
     }
     const tree = $('[data-tree]');
-    if (tree.closest('dialog')!.open) {
+    const ctree = $('[data-tree-combat]');
+    const maxed = treeMaxed(s);
+    set(field('combatTab'), maxed ? 'Voie du combattant' : 'Voie du combattant 🔒');
+    tree.hidden = treeTab !== 'base';
+    ctree.hidden = treeTab !== 'combat';
+    root.querySelectorAll<HTMLElement>('[data-tree-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.treeTab === treeTab)));
+    if (ctree.closest('dialog')!.open && treeTab === 'combat') {
+      const node = (id: CombatId) => {
+        const c = COMBAT.find((x) => x.id === id)!;
+        const st = combatState(s, c);
+        const req = c.requires.map((r) => COMBAT.find((x) => x.id === r)!.name).join(' et ');
+        return `<div class="tree-node ctree-node" data-state="${st}">
+          <span class="tree-tier" aria-hidden="true">${st === 'owned' ? '✓' : st === 'locked' ? '🔒' : '🥋'}</span>
+          <div class="tree-body"><strong>${c.name}</strong><p>${c.desc}</p>
+          ${st === 'owned' ? `<span class="tree-state">Inscrit · ${c.levels[s.martial[id].level]}</span>`
+            : st === 'locked' ? `<span class="tree-state">${maxed ? `Nécessite ${req}` : 'Complète d’abord l’arbre du fumoir'}</span>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-act="combat" data-arg="${id}" data-cost="${c.cost}">S’inscrire · ${c.cost} €</button>`}
+          </div></div>`;
+      };
+      rebuild('ctree', COMBAT.map((c) => combatState(s, c) + s.martial[c.id].level).join(',') + maxed, ctree, () => `
+        <p class="ctree-intro">${maxed
+          ? 'Ton barbecue est devenu une légende, et les légendes attirent les voleurs. Il est temps d’apprendre à défendre ta poitrine de porc.'
+          : `Complète l’arbre du fumoir (${Object.values(s.upg).filter(Boolean).length}/${UPGRADES.length}) pour ouvrir cette voie.`}</p>
+        <div class="ctree">
+          <div class="ctree-row">${node('bjj')}${node('muay')}</div>
+          <div class="ctree-join" aria-hidden="true"><i></i><i></i></div>
+          <div class="ctree-row ctree-row--center">${node('mma')}</div>
+        </div>
+        ${COMBAT.some((c) => s.martial[c.id].unlocked) ? '<p class="ctree-intro">Les cours se prennent au <strong>dojo</strong> : bouton « Dojo » ou touche <kbd>D</kbd>.</p>' : ''}`);
+      ctree.querySelectorAll<HTMLButtonElement>('[data-cost]').forEach((b) => { b.disabled = s.money < Number(b.dataset.cost); });
+    }
+    if (tree.closest('dialog')!.open && treeTab === 'base') {
       rebuild('tree', UPGRADES.map((u) => nodeState(s, u)).join(','), tree, () => BRANCHES.map((b) => `
         <section class="tree-branch">
           <header><h3>${b.name}</h3><p>${b.desc}</p></header>
@@ -448,5 +501,6 @@ function start(root: HTMLElement) {
     hideOverlays() { resetTo(s); refresh(true); },
     saveNow() { save(s, history, saveKey); },
     saveKey: saveKey ?? 'low-slow-tycoon-save',
+    dojo,
   };
 }

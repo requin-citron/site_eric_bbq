@@ -253,3 +253,95 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gd-sec + .gd-sec { margin-top: 8px; border-top: 1px solid var(--line); }
 .gd-sec > .btn { margin-top: 10px; }
 
+
+/* ---------- Deuxième arbre : la voie du combattant ---------- */
+.tree-tabs { display: flex; gap: 4px; padding: 12px 20px 0; border-bottom: 1px solid var(--line); }
+.tree-tabs button {
+  padding: 8px 14px; margin-bottom: -1px; background: none; color: var(--muted); cursor: pointer;
+  border: 1px solid transparent; border-bottom: 0;
+  font-family: var(--font-label); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em;
+}
+.tree-tabs button[aria-selected="true"] { color: var(--accent); background: var(--surface); border-color: var(--line); }
+.ctree-intro { margin: 14px 0; font-size: .9rem; color: var(--muted); }
+.ctree { display: grid; gap: 0; max-width: 760px; margin: 0 auto; }
+.ctree-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.ctree-row--center { grid-template-columns: minmax(0, 360px); justify-content: center; }
+.ctree-join { position: relative; height: 34px; }
+.ctree-join i { position: absolute; top: 0; height: 100%; width: 2px; background: var(--line); }
+.ctree-join i:first-child { left: 25%; transform: rotate(-35deg); transform-origin: top; }
+.ctree-join i:last-child { right: 25%; transform: rotate(35deg); transform-origin: top; }
+.ctree-node .tree-tier { font-size: 1.1rem; }
+@media (max-width: 760px) { .ctree-row { grid-template-columns: 1fr; gap: 12px; } .ctree-join { display: none; } .ctree-row--center { margin-top: 12px; grid-template-columns: 1fr; } }
+.gp-dojo { border-color: var(--accent) !important; }
+
+/* ---------- Téléportation ---------- */
+.tp-flash { position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: 0; background: radial-gradient(circle, #fff 0%, #ffd2a8 40%, #ff6300 100%); }
+.tp-flash.is-on { animation: tp .6s ease-in-out; }
+@keyframes tp { 0% { opacity: 0; transform: scale(.6); } 45% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
+
+/* ---------- Dojo ---------- */
+.game.is-dojo .game-top, .game.is-dojo .game-gauge, .game.is-dojo .game-toasts { display: none; }
+.game.is-dojo .game-panel { opacity: .35; pointer-events: none; }
+.dojo { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; pointer-events: none; }
+.dojo[hidden] { display: none; }
+.dojo > * { pointer-events: auto; }
+.dojo-bar {
+  display: flex; align-items: center; gap: 14px; margin: 12px; padding: 10px 14px;
+  background: rgba(19, 17, 16, .85); border: 1px solid var(--line); backdrop-filter: blur(6px);
+}
+.dojo-bar strong { font-family: var(--font-display); font-size: 1.2rem; text-transform: uppercase; }
+.dojo-money { margin-left: auto; font-family: var(--font-label); font-weight: 800; color: var(--accent); }
+.dojo-panel { margin: auto 12px 12px; padding: 16px; max-width: 900px; align-self: center; width: calc(100% - 24px); background: rgba(19, 17, 16, .9); border: 1px solid var(--line); }
+.dojo-panel[hidden] { display: none; }
+.dojo-intro { margin: 0 0 12px; font-size: .9rem; color: var(--muted); }
+.dojo-intro strong { color: var(--accent); }
+.dojo-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.dojo-card { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line); background: var(--bg); }
+.dojo-card h3 { margin: 0; font-size: 1.1rem; }
+.dojo-card p { margin: 0; }
+.dojo-card.is-locked { opacity: .5; font-size: .85rem; }
+.dojo-level { color: var(--accent); font-family: var(--font-label); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+.dojo-pips { display: flex; gap: 4px; }
+.dojo-pips i { width: 22px; height: 6px; background: #3a3430; }
+.dojo-pips i.on { background: var(--accent); }
+.dojo-max { font-family: var(--font-label); text-transform: uppercase; color: #9fd18b; }
+.dojo-result { text-align: center; }
+.dojo-result h3 { margin: .2em 0; font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.dojo-result .game-actions { justify-content: center; }
+
+/* QTE */
+.dojo-qte { margin-top: auto; padding: 0 12px 16px; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.dojo-qte[hidden] { display: none; }
+.qte-move { margin: 0; padding: 4px 12px; background: rgba(19, 17, 16, .85); font-family: var(--font-display); font-size: clamp(1.3rem, 3vw, 2rem); text-transform: uppercase; min-height: 1.4em; }
+.qte-key {
+  --p: 1;
+  display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 360deg), rgba(255,255,255,.12) 0) ;
+  font-size: 3rem; font-weight: 800; color: #fff; position: relative;
+}
+.qte-key::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #131110; z-index: -0; }
+.qte-key { isolation: isolate; }
+.qte-key::before { z-index: -1; }
+.qte-key:empty { visibility: hidden; }
+.qte-feedback { margin: 0; min-height: 1.6em; font-family: var(--font-display); font-size: 1.6rem; text-transform: uppercase; text-shadow: 0 2px 8px #000; }
+.qte-feedback[data-tone="ok"] { color: #9fd18b; }
+.qte-feedback[data-tone="ko"] { color: #ff5a3c; }
+.qte-feedback[data-tone="count"] { color: var(--accent); font-size: 2.6rem; }
+.qte-feedback.pop { animation: pop .3s ease-out; }
+@keyframes pop { from { transform: scale(1.5); opacity: 0; } }
+.qte-dots { display: flex; gap: 5px; margin: 0; }
+.qte-dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.2); }
+.qte-dots i.ok { background: #9fd18b; }
+.qte-dots i.ko { background: #ff5a3c; }
+.qte-pad { display: grid; grid-template-columns: repeat(4, 64px); gap: 8px; }
+.qte-pad button { height: 56px; font-size: 1.6rem; color: var(--ink); background: rgba(19, 17, 16, .85); border: 1px solid var(--line); cursor: pointer; touch-action: manipulation; }
+.qte-pad button:active { background: var(--accent); color: #131110; }
+.qte-help { margin: 0; font-size: .75rem; color: var(--muted); text-shadow: 0 1px 4px #000; }
+@media (max-width: 860px) {
+  .qte-key { width: 76px; height: 76px; font-size: 2.3rem; }
+  .qte-pad { grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 340px; }
+  .dojo-bar strong { font-size: 1rem; }
+}
+
+.gd-body[hidden], .tree[hidden] { display: none; }
+.ctree-node::before { display: none; }

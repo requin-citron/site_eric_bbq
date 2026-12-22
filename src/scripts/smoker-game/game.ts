@@ -51,6 +51,27 @@ export const UPGRADES: Upgrade[] = [
 ];
 
 export const LOG_PACKS = [{ qty: 6, cost: 10 }, { qty: 15, cost: 22 }];
+
+/* ---------- Deuxième arbre : la voie du combattant (débloqué quand le premier est complet) ---------- */
+
+export type CombatId = 'bjj' | 'muay' | 'mma';
+export interface CombatSkill { id: CombatId; name: string; desc: string; cost: number; requires: CombatId[]; levels: string[] }
+export const MAX_LEVEL = 5;
+export const PASS_RATIO = 0.7; // part de QTE réussis pour valider un cours
+export const COMBAT: CombatSkill[] = [
+  {
+    id: 'bjj', name: 'Jiu-jitsu brésilien', desc: 'Garde fermée, balayages et clés de bras. Le voleur finira au sol.', cost: 2500, requires: [],
+    levels: ['Débutant', 'Ceinture blanche', 'Ceinture bleue', 'Ceinture violette', 'Ceinture marron', 'Ceinture noire'],
+  },
+  {
+    id: 'muay', name: 'Boxe thaï', desc: 'Les huit membres : poings, pieds, genoux et coudes.', cost: 2500, requires: [],
+    levels: ['Débutant', 'Nak Muay', 'Terreur du marché', 'Champion des Côtes-d’Armor', 'Champion de Bretagne', 'Kru'],
+  },
+  {
+    id: 'mma', name: 'MMA', desc: 'Tout mélanger. Exige le jiu-jitsu ET la boxe thaï.', cost: 4000, requires: ['bjj', 'muay'],
+    levels: ['Débutant', 'Amateur', 'Semi-pro', 'Pro', 'Ceinture régionale', 'Champion de la place des fêtes'],
+  },
+];
 export const ZONE = { min: 105, max: 140 }; // la zone « low & slow »
 const AMBIENT = 18;
 
@@ -88,6 +109,7 @@ export interface State {
   customers: Customer[];
   upg: Record<UpgradeId, boolean>;
   fridge: Record<ProductId, number>; // viande crue achetée, pas encore posée
+  martial: Record<CombatId, { unlocked: boolean; level: number }>;
   dayEarned: number;
   totalEarned: number;
   served: number;
@@ -107,6 +129,7 @@ export function createState(): State {
     slots: [null, null, null, null], stock: [], customers: [],
     upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
     fridge: { saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 },
+    martial: { bjj: { unlocked: false, level: 0 }, muay: { unlocked: false, level: 0 }, mma: { unlocked: false, level: 0 } },
     dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0,
     messages: [], nextId: 1,
   };
@@ -248,6 +271,7 @@ export function buyUpgrade(s: State, id: UpgradeId): boolean {
   s.upg[id] = true;
   if (id === 'racks1' || id === 'racks2') s.slots.push(null, null);
   say(s, `${u.name} débloqué.`, 'good');
+  if (treeMaxed(s)) say(s, 'Arbre complet ! Nouvel arbre débloqué : la voie du combattant.', 'good');
   return true;
 }
 
@@ -266,6 +290,52 @@ export function buyMeat(s: State, id: ProductId): boolean {
   s.fridge[id] += 1;
   return true;
 }
+
+/* ---------- Voie du combattant ---------- */
+
+/** Le premier arbre est-il complet ? (condition pour voir le second) */
+export const treeMaxed = (s: State) => UPGRADES.every((u) => s.upg[u.id]);
+
+export function combatState(s: State, c: CombatSkill): NodeState {
+  if (s.martial[c.id].unlocked) return 'owned';
+  if (!treeMaxed(s)) return 'locked';
+  return c.requires.every((r) => s.martial[r].unlocked) ? 'available' : 'locked';
+}
+
+export function buyCombat(s: State, id: CombatId): boolean {
+  const c = COMBAT.find((x) => x.id === id)!;
+  if (combatState(s, c) !== 'available' || s.money < c.cost) return false;
+  s.money -= c.cost;
+  s.martial[id].unlocked = true;
+  say(s, `Inscrit au cours de ${c.name.toLowerCase()}. Le dojo t’attend !`, 'good');
+  return true;
+}
+
+export const hasDojo = (s: State) => COMBAT.some((c) => s.martial[c.id].unlocked);
+export const lessonCost = (s: State, id: CombatId) => 150 + 100 * s.martial[id].level;
+export const levelName = (s: State, id: CombatId) => COMBAT.find((c) => c.id === id)!.levels[s.martial[id].level];
+
+/** Paie un cours. Faux si la discipline n'est pas débloquée, déjà au max, ou trop cher. */
+export function payLesson(s: State, id: CombatId): boolean {
+  const m = s.martial[id];
+  if (!m.unlocked || m.level >= MAX_LEVEL || s.money < lessonCost(s, id)) return false;
+  s.money -= lessonCost(s, id);
+  return true;
+}
+
+/** Fin de cours : `ratio` = part de QTE réussis. Au-dessus de PASS_RATIO, on monte d'un niveau. */
+export function finishLesson(s: State, id: CombatId, ratio: number): { passed: boolean; level: number } {
+  const m = s.martial[id];
+  const passed = ratio >= PASS_RATIO && m.level < MAX_LEVEL;
+  if (passed) {
+    m.level += 1;
+    say(s, `${COMBAT.find((c) => c.id === id)!.name} : ${levelName(s, id)} !`, 'good');
+  }
+  return { passed, level: m.level };
+}
+
+/** Puissance de combat (pour la future mécanique des voleurs). Le MMA compte davantage. */
+export const fightPower = (s: State) => s.martial.bjj.level + s.martial.muay.level + 1.5 * s.martial.mma.level;
 
 /* ---------- Simulation ---------- */
 

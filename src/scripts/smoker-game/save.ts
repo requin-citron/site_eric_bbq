@@ -21,6 +21,11 @@ export function revive(raw: unknown): State | null {
     ...base, ...o,
     upg: { ...base.upg, ...o.upg },
     fridge: { ...base.fridge, ...o.fridge },
+    martial: {
+      bjj: { ...base.martial.bjj, ...o.martial?.bjj },
+      muay: { ...base.martial.muay, ...o.martial?.muay },
+      mma: { ...base.martial.mma, ...o.martial?.mma },
+    },
     slots: Array.isArray(o.slots) ? o.slots : base.slots,
     stock: Array.isArray(o.stock) ? o.stock : [],
     customers: Array.isArray(o.customers) ? o.customers : [],

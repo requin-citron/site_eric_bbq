@@ -702,3 +702,22 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .tuto-sp { flex: 1; }
 .tuto-actions .btn:disabled { visibility: hidden; }
 @media (max-width: 860px) { .tuto-card { padding: 12px 14px 10px; } .tuto-text { font-size: .85rem; margin-bottom: 10px; } .tuto-card h3 { font-size: 1.15rem; } }
+
+/* ---------- Réduire les animations (réglage du système) ----------
+   Pas de tremblement d'écran ni de flash blanc plein écran : fondus doux à la place. */
+@media (prefers-reduced-motion: reduce) {
+  .vs.is-on { animation: none; }
+  .vs.is-on::after { display: none; }
+  .hud-flash { display: none; }
+  .nuke-flash { background: #ffd2a8; }
+  .nuke-flash.is-on { animation: nflash-soft 3s ease-out; }
+  @keyframes nflash-soft { 0% { opacity: .45; } 100% { opacity: 0; } }
+  .tp-flash.is-on { animation: tp-soft .6s ease-in-out; }
+  @keyframes tp-soft { 0%, 100% { opacity: 0; } 50% { opacity: .5; } }
+  .game-thief, .tuto-card.is-in, .gt { animation: none !important; }
+  .tuto-hole, .tuto-card, .gp-sheet { transition: none !important; }
+}
+
+.gd-switch { display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); cursor: pointer; font-size: .9rem; }
+.gd-switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+.gd-switch:has(input:checked) { border-color: var(--accent); }

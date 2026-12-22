@@ -2,8 +2,8 @@
 import { defineConfig } from 'astro/config';
 
 /**
- * Page de test /dev/ : injectée uniquement avec `astro dev`.
- * Elle n'est jamais générée par `astro build`, donc jamais mise en ligne.
+ * Pages de travail /dev/ (banc de test du jeu) et /widgets/ (catalogue des composants) :
+ * injectées uniquement avec `astro dev`. Elles ne sont jamais générées par `astro build`, donc jamais mise en ligne.
  */
 const devOnlyPages = {
   name: 'dev-only-pages',
@@ -12,6 +12,7 @@ const devOnlyPages = {
     'astro:config:setup': ({ command, injectRoute }) => {
       if (command !== 'dev') return;
       injectRoute({ pattern: '/dev', entrypoint: './src/dev/DevPage.astro' });
+      injectRoute({ pattern: '/widgets', entrypoint: './src/dev/WidgetsPage.astro' });
     },
   },
 };

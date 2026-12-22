@@ -44,7 +44,7 @@ npm run dev       # http://localhost:4321, rechargement automatique
 | Organisateurs | `/evenements/` |
 | Contact       | `/contact/`    |
 | Jeu 3D (Low & Slow Tycoon) | `/jeu/` |
-| Widgets (démo, non indexée) | `/widgets/` |
+| Widgets (catalogue, seulement avec `astro dev`) | `/widgets/` |
 
 ## Tests
 
@@ -64,6 +64,7 @@ Les tests ([Vitest](https://vitest.dev)) sont dans `tests/` :
 | `tests/dev-tools.test.ts`   | Chaque outil et chaque scénario du banc de test `/dev/` fonctionne |
 | `tests/thieves.test.ts`     | Phase 2 : arrivée des voleurs, butin (plafonné), vol, combat (difficulté selon ton niveau), récompense |
 | `tests/streak.test.ts`      | Série de victoires : récompenses automatiques (3, 5, 7), durcissement, boss (8, 9, 10), bombe et fin de partie |
+| `npm run check`             | Vérification des types TypeScript (`astro check`), lancée aussi automatiquement par `npm run build` |
 | `tests/tutorial.test.ts`    | Tutos guidés : étapes complètes, cibles existantes (interface et objets 3D), la phase 2 couvre voleurs, dojo, série, boss et bombe |
 | `tests/dojo.test.ts`        | Voie du combattant : second arbre, inscriptions, cours, niveaux ; partitions de rythme (tempo, densité, difficulté croissante, finisher), jugement, précision, lettres, animations de chaque technique |
 

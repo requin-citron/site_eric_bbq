@@ -197,7 +197,7 @@ export const MOVES_3D: Record<ClipId, Move3D> = {
 
 /** Version ratée d'un coup : la frappe part dans le vide et le combattant se rattrape. */
 export function missClip(m: Move3D): Clip {
-  const keys = m.player.keys.filter((x) => x.t <= m.contact).map((x) => ({ ...x, ev: undefined }));
+  const keys: Clip['keys'] = m.player.keys.filter((x) => x.t <= m.contact).map((x) => ({ ...x, ev: undefined }));
   const hit = keys.at(-1)!.p;
   keys.push(k(m.contact + 0.14, merge(hit, { root: { ...hit.root, z: (hit.root?.z ?? 0) + 0.15 }, b: { chest: [0.4, 0, 0], neck: [0.2, 0, 0] } }), 'out'));
   keys.push(k(m.contact + 0.55, {}, 'io'));

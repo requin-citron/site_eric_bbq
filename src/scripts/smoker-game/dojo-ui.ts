@@ -620,6 +620,9 @@ export function setupDojo(host: DojoHost) {
 
   return {
     open: show,
+    /** Son coupé ou non (partagé par tout le jeu : dojo, chamboule-tout, bombe). */
+    isMuted: () => audio.muted,
+    setMuted: (m: boolean) => { audio.setMuted(m); syncMute(); },
     /** Affronter le voleur en cours avec la discipline choisie. */
     fight: startFight,
     close: () => { if (live) endLesson(true); setTimeout(hide, 400); },

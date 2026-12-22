@@ -1,5 +1,6 @@
 // Le dojo en 3D : la salle, les combattants et la mise en scène (caméra, lumières, effets).
 import * as THREE from 'three';
+import { reducedMotion } from './motion';
 import type { CombatId } from './game';
 import type { Judgement, Note, Chart } from './dojo-lessons';
 import { Fighter, type Look } from './dojo-rig';
@@ -562,7 +563,7 @@ export class Dojo {
     this.camPos.lerp(tgt.pos, ck);
     this.camLook.lerp(tgt.look, damp(5, dt));
     this.camFov += (tgt.fov - this.camFov) * ck;
-    this.shake *= Math.exp(-dt * 7);
+    this.shake = reducedMotion() ? 0 : this.shake * Math.exp(-dt * 7);
     const c = this.clock, hand = 0.015;
     this.camera.position.set(
       this.camPos.x + Math.sin(c * 1.3) * hand + (Math.random() - 0.5) * this.shake,

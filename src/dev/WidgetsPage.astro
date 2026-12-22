@@ -1,23 +1,23 @@
 ---
 // Bibliothèque de widgets (démo, non indexée) : chaque widget avec son nom.
-import Showcase from '../../layouts/Showcase.astro';
-import Widget from '../../components/widgets/Widget.astro';
-import SiteHeader from '../../components/widgets/SiteHeader.astro';
-import Hero from '../../components/widgets/Hero.astro';
-import Ribbon from '../../components/widgets/Ribbon.astro';
-import Buttons from '../../components/widgets/Buttons.astro';
-import About from '../../components/widgets/About.astro';
-import Featured from '../../components/widgets/Featured.astro';
-import Statement from '../../components/widgets/Statement.astro';
-import ProductGrid from '../../components/widgets/ProductGrid.astro';
-import Process from '../../components/widgets/Process.astro';
-import MenuBoard from '../../components/widgets/MenuBoard.astro';
-import SpecTable from '../../components/widgets/SpecTable.astro';
-import Callout from '../../components/widgets/Callout.astro';
-import Gallery from '../../components/widgets/Gallery.astro';
-import ContactBlock from '../../components/widgets/ContactBlock.astro';
-import SiteFooter from '../../components/widgets/SiteFooter.astro';
-import { brand, hero, heroEvents, eric, totem, appel, viandes, methode, barquette, organisateurs, technique, emporter, calloutEvents, gallery } from '../../data/site';
+import Showcase from '../layouts/Showcase.astro';
+import Widget from '../components/widgets/Widget.astro';
+import SiteHeader from '../components/widgets/SiteHeader.astro';
+import Hero from '../components/widgets/Hero.astro';
+import Ribbon from '../components/widgets/Ribbon.astro';
+import Buttons from '../components/widgets/Buttons.astro';
+import About from '../components/widgets/About.astro';
+import Featured from '../components/widgets/Featured.astro';
+import Statement from '../components/widgets/Statement.astro';
+import ProductGrid from '../components/widgets/ProductGrid.astro';
+import Process from '../components/widgets/Process.astro';
+import MenuBoard from '../components/widgets/MenuBoard.astro';
+import SpecTable from '../components/widgets/SpecTable.astro';
+import Callout from '../components/widgets/Callout.astro';
+import Gallery from '../components/widgets/Gallery.astro';
+import ContactBlock from '../components/widgets/ContactBlock.astro';
+import SiteFooter from '../components/widgets/SiteFooter.astro';
+import { brand, hero, heroEvents, eric, totem, appel, viandes, methode, barquette, organisateurs, technique, emporter, calloutEvents, gallery } from '../data/site';
 ---
 <Showcase title={`${brand.name} · Bibliothèque de widgets`} description="Bibliothèque de widgets du site">
   <Widget name="SiteHeader · en-tête" id="w-header" bleed><SiteHeader /></Widget>

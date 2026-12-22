@@ -115,6 +115,7 @@ function start(root: HTMLElement) {
       case 'open': openDialog(arg); break;
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
+      case 'gl-reload': location.reload(); break;
       case 'start': $('[data-intro]').hidden = true; setSpeed(1); autoTuto(); break;
       case 'tuto': {
         root.querySelector<HTMLDialogElement>('dialog[open]')?.close();
@@ -178,12 +179,14 @@ function start(root: HTMLElement) {
     setSheet(sheet === b.dataset.msheet ? null : (b.dataset.msheet as 'grid' | 'stand'));
   }));
 
+  $<HTMLInputElement>('[data-sound]').addEventListener('change', (e) => dojo.setMuted(!(e.target as HTMLInputElement).checked));
+
   // Le clapet se règle en faisant glisser la manette sur le foyer (3D)
   scene.onVent = (v) => { setVent(s, v); refresh(true); };
 
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!$('[data-intro]').hidden || !$('[data-over]').hidden || !$('[data-phase2]').hidden || !$('[data-nuke-end]').hidden || scene.mode === 'nuke') return;
+    if (!$('[data-intro]').hidden || !$('[data-over]').hidden || !$('[data-phase2]').hidden || !$('[data-nuke-end]').hidden || !$('[data-gllost]').hidden || scene.mode === 'nuke') return;
     const k = e.key.toLowerCase();
     if (root.querySelector('dialog[open]') || dojo.isOpen() || fair.isOpen() || tuto.isOpen()) return;
     if (k === 't') { fair.open(); return; }
@@ -253,6 +256,7 @@ function start(root: HTMLElement) {
     resume();
   }
   function renderSettings() {
+    $<HTMLInputElement>('[data-sound]').checked = !dojo.isMuted();
     field('tutoP2').hidden = !inPhase2(s);
     syncQualityUi();
     set(field('historyCount'), `${history.length} point${history.length > 1 ? 's' : ''} de retour enregistré${history.length > 1 ? 's' : ''}`);
@@ -332,7 +336,7 @@ function start(root: HTMLElement) {
     set(field('gridCountM'), `${used}/${n}`);
     set(field('gridHint'), s.lid ? 'Couvercle ouvert : clique une pièce du frigo pour la poser. La chaleur s’échappe !' : 'Clique sur le fût pour ouvrir le couvercle, puis pose ou sors une pièce.');
     field('gridHint').classList.toggle('is-warn', s.lid);
-    const see = s.lid || s.upg.probe > 0;
+    const see = s.lid || s.upg.probe;
     const inFridge = PRODUCT_IDS.filter((id) => s.fridge[id] > 0);
     rebuild('chips', inFridge.join(','), $('[data-chips]'), () => inFridge.length
       ? inFridge.map((id) => `<button type="button" class="gp-chip" data-act="load" data-arg="${id}">
@@ -628,6 +632,16 @@ function start(root: HTMLElement) {
 
   let saveTimer = 0;
   addEventListener('pagehide', () => save(s, history, saveKey));
+  // Perte du contexte WebGL (téléphone en arrière-plan, pilote graphique qui redémarre…) : on sauvegarde,
+  // puis on propose de relancer. Si le navigateur rend le contexte tout seul, on relance directement.
+  const glCanvas = scene.renderer.domElement;
+  glCanvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); // autorise le navigateur à rendre le contexte plus tard
+    save(s, history, saveKey);
+    setSpeed(0);
+    $('[data-gllost]').hidden = false;
+  });
+  glCanvas.addEventListener('webglcontextrestored', () => { save(s, history, saveKey); location.reload(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(s, history, saveKey); });
 
   // Écran d'accueil : « Continuer » si une partie existe.

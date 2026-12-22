@@ -170,6 +170,15 @@ const { saveKey } = Astro.props;
       </div>
     </div>
 
+    <div class="game-overlay" data-gllost hidden>
+      <div class="game-card">
+        <p class="eyebrow">Affichage interrompu</p>
+        <h2>La 3D s’est mise en veille</h2>
+        <p>Le navigateur a coupé l’affichage 3D (souvent après un passage sur une autre application, sur téléphone). Ta partie est sauvegardée : il suffit de relancer.</p>
+        <div class="game-actions"><button type="button" class="btn btn-primary" data-act="gl-reload">Relancer le jeu</button></div>
+      </div>
+    </div>
+
     <div class="game-overlay" data-nogl hidden>
       <div class="game-card"><h2>WebGL indisponible</h2><p>Ce navigateur ne peut pas afficher la 3D. Essaie avec un navigateur récent.</p></div>
     </div>
@@ -285,6 +294,10 @@ const { saveKey } = Astro.props;
         <h3>Partie <small>sauvegardée automatiquement dans ce navigateur</small></h3>
         <div data-current></div>
         <button type="button" class="btn btn-ghost btn-sm" data-act="new-game">Nouvelle partie</button>
+      </section>
+      <section class="gd-sec">
+        <h3>Son <small>musique du dojo, bruitages du chamboule-tout et de la bombe</small></h3>
+        <label class="gd-switch"><input type="checkbox" data-sound /> Son activé</label>
       </section>
       <section class="gd-sec">
         <h3>Tutoriel <small>la visite guidée, affichée une fois par session</small></h3>

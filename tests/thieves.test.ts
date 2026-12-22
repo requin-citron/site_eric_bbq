@@ -43,7 +43,7 @@ describe('arrivée des voleurs', () => {
   it('les voleurs deviennent plus forts à mesure qu’on en bat', () => {
     const s = phase2();
     s.thievesBeaten = 12;
-    expect(G.spawnThief(s).level).toBeGreaterThanOrEqual(5);
+    expect(G.spawnThief(s)!.level).toBeGreaterThanOrEqual(5);
   });
 });
 

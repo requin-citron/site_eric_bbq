@@ -2,6 +2,7 @@
 // Sirène, flash, boule de feu, champignon, onde de choc, la place brûle et la foule est soufflée.
 // Seul le fumoir reste debout (marqué userData.nukeProof). Parodie, évidemment.
 import * as THREE from 'three';
+import { reducedMotion } from './motion';
 import { Cloud } from './particles';
 
 const MUTE_KEY = 'dojo-muted';
@@ -15,7 +16,7 @@ export class Nuke {
   private gz: THREE.Vector3;
   private fireball: THREE.Mesh;
   private wave: THREE.Mesh;
-  private skyTint: THREE.Mesh;
+  private skyTint: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   private light: THREE.PointLight;
   private smoke: Cloud;
   private ash: Cloud;
@@ -217,7 +218,7 @@ export class Nuke {
     this.ash.sync();
 
     // Secousses
-    this.shake *= Math.exp(-dt * 1.6);
+    this.shake = reducedMotion() ? 0 : this.shake * Math.exp(-dt * 1.6);
     const sh = this.shake;
     this.camera.lookAt(this.gz.x + (Math.random() - 0.5) * sh, Math.min(13, 6 + this.t * 1.2) + (Math.random() - 0.5) * sh, this.gz.z);
 

@@ -1,0 +1,17 @@
+---
+// Encart d'appel à l'action sur photo (lien vers une autre page ou le contact).
+import Photo from './Photo.astro';
+import type { Img } from '../../data/site';
+interface Props { eyebrow?: string; title: string; text?: string; image: Img; imageAlt: string; action: { label: string; href: string } }
+const { eyebrow, title, text, image, imageAlt, action } = Astro.props;
+---
+<div class="callout">
+  <Photo src={image} alt={imageAlt} class="callout-img" sizes="(min-width: 1200px) 1180px, 100vw" widths={[800, 1200, 1800]} />
+  <div class="callout-overlay" aria-hidden="true"></div>
+  <div class="callout-content">
+    {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+    <h2 class="callout-title">{title}</h2>
+    {text && <p class="callout-text">{text}</p>}
+    <a class="btn btn-primary" href={action.href}>{action.label}</a>
+  </div>
+</div>

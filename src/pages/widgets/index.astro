@@ -1,0 +1,41 @@
+---
+// Bibliothèque de widgets (démo, non indexée) : chaque widget avec son nom.
+import Showcase from '../../layouts/Showcase.astro';
+import Widget from '../../components/widgets/Widget.astro';
+import SiteHeader from '../../components/widgets/SiteHeader.astro';
+import Hero from '../../components/widgets/Hero.astro';
+import Ribbon from '../../components/widgets/Ribbon.astro';
+import Buttons from '../../components/widgets/Buttons.astro';
+import About from '../../components/widgets/About.astro';
+import Featured from '../../components/widgets/Featured.astro';
+import Statement from '../../components/widgets/Statement.astro';
+import ProductGrid from '../../components/widgets/ProductGrid.astro';
+import Process from '../../components/widgets/Process.astro';
+import MenuBoard from '../../components/widgets/MenuBoard.astro';
+import SpecTable from '../../components/widgets/SpecTable.astro';
+import Callout from '../../components/widgets/Callout.astro';
+import Gallery from '../../components/widgets/Gallery.astro';
+import ContactBlock from '../../components/widgets/ContactBlock.astro';
+import SiteFooter from '../../components/widgets/SiteFooter.astro';
+import { brand, hero, heroEvents, eric, totem, appel, viandes, methode, barquette, organisateurs, technique, emporter, calloutEvents, gallery } from '../../data/site';
+---
+<Showcase title={`${brand.name} · Bibliothèque de widgets`} description="Bibliothèque de widgets du site">
+  <Widget name="SiteHeader · en-tête" id="w-header" bleed><SiteHeader /></Widget>
+  <Widget name="Hero · bannière" id="w-hero" bleed><Hero {...hero} /></Widget>
+  <Widget name="Hero compact · bannière secondaire" id="w-hero-compact" bleed><Hero {...heroEvents} compact /></Widget>
+  <Widget name="Ribbon · bandeau défilant" id="w-ribbon" bleed><Ribbon /></Widget>
+  <Widget name="Buttons, Badges · éléments de base" id="w-kit"><Buttons /></Widget>
+  <Widget name="About · présentation" id="w-about"><About {...eric} /></Widget>
+  <Widget name="Featured · photo + points" id="w-featured"><Featured {...totem} /></Widget>
+  <Widget name="Featured inversé · photo à droite" id="w-featured-rev"><Featured {...emporter} reverse /></Widget>
+  <Widget name="Statement · accroches sur photo" id="w-statement" bleed><Statement {...appel} /></Widget>
+  <Widget name="ProductGrid + ProductCard · produits" id="w-products"><ProductGrid {...viandes} /></Widget>
+  <Widget name="Process · étapes sans texte" id="w-process"><Process {...methode} /></Widget>
+  <Widget name="Process · arguments avec texte" id="w-process-2"><Process {...organisateurs} /></Widget>
+  <Widget name="MenuBoard · composition d’une offre" id="w-menu"><MenuBoard {...barquette} /></Widget>
+  <Widget name="SpecTable · fiche technique" id="w-spec"><SpecTable {...technique} /></Widget>
+  <Widget name="Callout · appel à l’action" id="w-callout"><Callout {...calloutEvents} /></Widget>
+  <Widget name="Gallery · galerie" id="w-gallery"><Gallery eyebrow="En images" title="Autour du smoker" items={gallery} /></Widget>
+  <Widget name="ContactBlock · page contact" id="w-contact"><ContactBlock /></Widget>
+  <Widget name="SiteFooter · pied de page" id="w-footer" bleed><SiteFooter /></Widget>
+</Showcase>

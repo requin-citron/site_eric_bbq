@@ -1,0 +1,29 @@
+---
+// Page organisateurs d'événements.
+import Base from '../../layouts/Base.astro';
+import Widget from '../../components/widgets/Widget.astro';
+import SiteHeader from '../../components/widgets/SiteHeader.astro';
+import Hero from '../../components/widgets/Hero.astro';
+import Featured from '../../components/widgets/Featured.astro';
+import Statement from '../../components/widgets/Statement.astro';
+import MenuBoard from '../../components/widgets/MenuBoard.astro';
+import Process from '../../components/widgets/Process.astro';
+import SpecTable from '../../components/widgets/SpecTable.astro';
+import Callout from '../../components/widgets/Callout.astro';
+import SiteFooter from '../../components/widgets/SiteFooter.astro';
+import { brand, heroEvents, totem, appel, barquette, methode, organisateurs, technique, calloutContact } from '../../data/site';
+---
+<Base title={`Smoker pour vos événements · ${brand.name}`} description={`${heroEvents.lede} ${brand.region}.`}>
+  <SiteHeader />
+  <main>
+    <Widget id="accueil" bleed><Hero {...heroEvents} compact /></Widget>
+    <Widget id={totem.id}><Featured {...totem} /></Widget>
+    <Widget id={appel.id} bleed><Statement {...appel} /></Widget>
+    <Widget id={organisateurs.id}><Process {...organisateurs} /></Widget>
+    <Widget id={barquette.id}><MenuBoard {...barquette} /></Widget>
+    <Widget id={methode.id}><Process {...methode} /></Widget>
+    <Widget id={technique.id}><SpecTable {...technique} /></Widget>
+    <Widget id={calloutContact.id}><Callout {...calloutContact} /></Widget>
+  </main>
+  <SiteFooter />
+</Base>

@@ -1,17 +1,26 @@
 ---
 import Photo from './Photo.astro';
-import { hero } from '../../data/site';
+import type { Img } from '../../data/site';
+interface Props {
+  eyebrow?: string; title: string; lede?: string; text?: string;
+  image: Img; imageAlt: string;
+  actions?: { label: string; href: string; variant: string }[];
+  compact?: boolean;
+}
+const { eyebrow, title, lede, text, image, imageAlt, actions = [], compact = false } = Astro.props;
 ---
-<div class="hero">
-  <Photo src={hero.image} alt={hero.imageAlt} class="hero-img" sizes="100vw" widths={[800, 1200, 1600, 2400]} loading="eager" />
+<div class:list={['hero', { 'hero--compact': compact }]}>
+  <Photo src={image} alt={imageAlt} class="hero-img" sizes="100vw" widths={[800, 1200, 1600, 2400]} loading="eager" />
   <div class="hero-overlay" aria-hidden="true"></div>
   <div class="hero-content">
-    <p class="eyebrow">{hero.eyebrow}</p>
-    <h1 class="hero-title">{hero.title}</h1>
-    <p class="hero-lede">{hero.lede}</p>
-    <p class="hero-text">{hero.text}</p>
-    <div class="hero-actions">
-      {hero.actions.map((a) => <a class:list={['btn', `btn-${a.variant}`]} href={a.href}>{a.label}</a>)}
-    </div>
+    {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+    <h1 class="hero-title">{title}</h1>
+    {lede && <p class="hero-lede">{lede}</p>}
+    {text && <p class="hero-text">{text}</p>}
+    {actions.length > 0 && (
+      <div class="hero-actions">
+        {actions.map((a) => <a class:list={['btn', `btn-${a.variant}`]} href={a.href}>{a.label}</a>)}
+      </div>
+    )}
   </div>
 </div>

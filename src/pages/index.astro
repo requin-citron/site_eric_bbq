@@ -1,8 +1,30 @@
 ---
-import Showcase from '../layouts/Showcase.astro';
-import Library from '../components/Library.astro';
-import { brand } from '../data/site';
+// Page grand public.
+import Base from '../layouts/Base.astro';
+import Widget from '../components/widgets/Widget.astro';
+import SiteHeader from '../components/widgets/SiteHeader.astro';
+import Hero from '../components/widgets/Hero.astro';
+import Ribbon from '../components/widgets/Ribbon.astro';
+import About from '../components/widgets/About.astro';
+import ProductGrid from '../components/widgets/ProductGrid.astro';
+import MenuBoard from '../components/widgets/MenuBoard.astro';
+import Featured from '../components/widgets/Featured.astro';
+import Callout from '../components/widgets/Callout.astro';
+import Gallery from '../components/widgets/Gallery.astro';
+import SiteFooter from '../components/widgets/SiteFooter.astro';
+import { brand, hero, eric, viandes, barquette, emporter, calloutEvents, gallery } from '../data/site';
 ---
-<Showcase title={`${brand.name} · Widgets`} description={brand.baseline}>
-  <Library />
-</Showcase>
+<Base title={`${brand.name} · Viandes fumées au feu de chêne · ${brand.region}`} description={`${brand.baseline}. ${hero.text}`}>
+  <SiteHeader />
+  <main>
+    <Widget id="accueil" bleed><Hero {...hero} /></Widget>
+    <Widget id="bandeau" bleed><Ribbon /></Widget>
+    <Widget id={eric.id}><About {...eric} /></Widget>
+    <Widget id={viandes.id}><ProductGrid {...viandes} /></Widget>
+    <Widget id={barquette.id}><MenuBoard {...barquette} /></Widget>
+    <Widget id={emporter.id}><Featured {...emporter} reverse /></Widget>
+    <Widget id={calloutEvents.id}><Callout {...calloutEvents} /></Widget>
+    <Widget id="galerie"><Gallery eyebrow="En images" title="Autour du smoker" items={gallery} /></Widget>
+  </main>
+  <SiteFooter />
+</Base>

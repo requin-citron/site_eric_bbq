@@ -1,6 +1,8 @@
 ---
 import { Image } from 'astro:assets';
 import { brand } from '../../data/site';
+const cta = brand.cta;
+const path = Astro.url.pathname;
 ---
 <header class="site-header">
   <a class="brand" href="/">
@@ -11,7 +13,7 @@ import { brand } from '../../data/site';
     </span>
   </a>
   <nav class="nav" aria-label="Navigation principale">
-    {brand.nav.map((item) => <a href={item.href}>{item.label}</a>)}
+    {brand.nav.map((item) => <a href={item.href} aria-current={item.href === path ? 'page' : undefined}>{item.label}</a>)}
   </nav>
-  <a class="btn btn-primary btn-sm" href={brand.cta.href}>{brand.cta.label}</a>
+  <a class="btn btn-primary btn-sm" href={cta.href} aria-current={cta.href === path ? 'page' : undefined}>{cta.label}</a>
 </header>

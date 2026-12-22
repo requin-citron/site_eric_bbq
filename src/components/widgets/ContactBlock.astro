@@ -1,0 +1,30 @@
+---
+// Page contact : e-mail + cartes par type de demande (liens mailto pré-remplis).
+import Photo from './Photo.astro';
+import { contact, brand } from '../../data/site';
+---
+<div class="contact-block">
+  <div class="contact-main">
+    <p class="eyebrow">{contact.eyebrow}</p>
+    <h1 class="contact-title">{contact.title}</h1>
+    <p class="contact-intro">{contact.intro}</p>
+    <a class="contact-email" href={contact.mailto}>{contact.email}</a>
+    <p class="contact-zone"><span>Zone</span> {brand.region} · {brand.services}</p>
+  </div>
+  <figure class="contact-media">
+    <div class="about-frame">
+      <Photo src={contact.image} alt={contact.imageAlt} class="contact-img" sizes="(min-width: 900px) 35vw, 100vw" widths={[400, 600, 771]} loading="eager" />
+    </div>
+  </figure>
+  <div class="contact-cards">
+    {contact.cards.map((c) => (
+      <article class="contact-card" id={c.id}>
+        <p class="eyebrow">{c.eyebrow}</p>
+        <h2 class="contact-card-title">{c.title}</h2>
+        <p>{c.text}</p>
+        {c.list.length > 0 && <ul class="contact-list">{c.list.map((li) => <li>{li}</li>)}</ul>}
+        <a class="btn btn-primary" href={c.action.href}>{c.action.label}</a>
+      </article>
+    ))}
+  </div>
+</div>

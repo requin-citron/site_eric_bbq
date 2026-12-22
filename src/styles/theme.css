@@ -122,3 +122,13 @@ h1, h2, h3 { font-weight: 800; text-transform: uppercase; letter-spacing: .01em;
 .about-quote { text-transform: uppercase; font-weight: 800; line-height: .95; }
 .about-facts dt { font-weight: 700; font-size: .85rem; }
 .about-facts dd { font-weight: 500; }
+
+/* Encart d'appel */
+.callout { border-left: 6px solid var(--accent); }
+.callout-content .eyebrow { color: var(--accent); opacity: 1; }
+.callout-title { line-height: .92; }
+
+/* Page contact */
+.contact-title { line-height: .88; }
+.contact-card { border-top: 4px solid var(--accent); }
+.contact-email { font-weight: 700; }

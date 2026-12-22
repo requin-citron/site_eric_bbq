@@ -36,13 +36,12 @@ export const brand = {
   services: 'Événements, rassemblements, marchés & vente directe',
   logo,
   nav: [
-    { label: 'Éric', href: '#eric' },
-    { label: 'Le smoker', href: '#totem' },
-    { label: 'Les viandes', href: '#viandes' },
-    { label: 'Organisateurs', href: '#organisateurs' },
-    { label: 'À emporter', href: '#emporter' },
+    { label: 'Éric', href: '/#eric' },
+    { label: 'Les viandes', href: '/#viandes' },
+    { label: 'À emporter', href: '/#emporter' },
+    { label: 'Événements', href: '/evenements/' },
   ],
-  cta: { label: 'Réserver une date', href: '#organisateurs' },
+  cta: { label: 'Contact', href: '/contact/' },
 };
 
 export const hero = {
@@ -53,9 +52,44 @@ export const hero = {
   image: batonFumee,
   imageAlt: 'Pièces de porc suspendues à un bâton dans la fumée du smoker',
   actions: [
-    { label: 'Faire venir le smoker', href: '#organisateurs', variant: 'primary' },
-    { label: 'Viandes à emporter', href: '#emporter', variant: 'ghost' },
+    { label: 'Découvrir les viandes', href: '#viandes', variant: 'primary' },
+    { label: 'À emporter', href: '#emporter', variant: 'ghost' },
   ],
+};
+
+// Page /evenements/ : en-tête pour les organisateurs
+export const heroEvents = {
+  eyebrow: 'Organisateurs · ' + brand.services,
+  title: 'Le smoker sur votre événement',
+  lede: '1,6 tonne d’acier, du chêne breton et du porc local : un repère pour le public, une file qui se forme, et de quoi nourrir 300 affamés.',
+  text: 'Remorque autonome, préparation en atelier, barquettes servies chaudes sur site.',
+  image: firebox,
+  imageAlt: 'Bûches de chêne en flammes dans la firebox du smoker',
+  actions: [
+    { label: 'Ce que ça change pour vous', href: '#organisateurs', variant: 'primary' },
+    { label: 'Fiche technique', href: '#technique', variant: 'ghost' },
+  ],
+};
+
+// Encarts de liaison entre les deux pages
+export const calloutEvents = {
+  id: 'organiser',
+  eyebrow: 'Organisateurs',
+  title: 'Vous organisez un événement ?',
+  text: 'Concert, course, rassemblement ou marché : le smoker s’installe en autonomie et nourrit votre public sans alourdir votre logistique.',
+  image: smokerRemorque,
+  imageAlt: 'Le smoker offset sur sa remorque',
+  action: { label: 'Voir l’offre organisateurs', href: '/evenements/' },
+};
+
+export const calloutContact = {
+  id: 'reserver',
+  eyebrow: 'Réserver',
+  title: 'Une date en tête ?',
+  text: 'Parlez-moi de votre événement : date, lieu, nombre de personnes attendues. Je reviens vers vous avec une proposition.',
+  image: feu,
+  imageAlt: 'Bûches de chêne en flammes',
+  action: { label: 'Me contacter', href: '/contact/' },
 };
 
 export const ribbon = [
@@ -194,7 +228,7 @@ export const emporter = {
   text: 'Pas d’événement ce week-end ? Une sélection de pièces fumées et mises sous vide permet de retrouver la signature du smoker chez soi, selon les disponibilités.',
   image: baton1,
   imageAlt: 'Poitrine, filet et saucisses fumés suspendus à un bâton',
-  action: { label: 'Connaître les disponibilités', href: '#contact' },
+  action: { label: 'Connaître les disponibilités', href: '/contact/#emporter' },
 };
 
 export const gallery = [
@@ -204,3 +238,40 @@ export const gallery = [
   { image: fumoirFumee, caption: 'Dans la fumée' },
   { image: etal, caption: 'La boutique' },
 ];
+
+// Contact. ⚠ E-mail provisoire : remplacer par la vraie adresse d'Éric.
+const email = 'eric@exemple.fr';
+const mailto = (subject: string, body = '') =>
+  `mailto:${email}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
+
+export const contact = {
+  email,
+  mailto: mailto('Contact · Barbecue d’Éric'),
+  eyebrow: 'Contact',
+  title: 'Écrire à Éric',
+  intro: 'Une date d’événement, une question ou des pièces à emporter : un e-mail suffit, je réponds directement.',
+  image: ericService,
+  imageAlt: 'Éric au service, à côté de son smoker',
+  cards: [
+    {
+      id: 'evenement',
+      eyebrow: 'Organisateurs',
+      title: 'Réserver une date',
+      text: 'Pour une proposition rapide, indiquez :',
+      list: ['La date et les horaires', 'Le lieu (commune, accès pour la remorque)', 'Le nombre de personnes attendues', 'Le type d’événement'],
+      action: {
+        label: 'Demander une date',
+        href: mailto('Demande de date · Barbecue d’Éric',
+          'Bonjour Éric,\n\nDate et horaires :\nLieu :\nNombre de personnes attendues :\nType d’événement :\n\nMerci !'),
+      },
+    },
+    {
+      id: 'emporter',
+      eyebrow: 'Particuliers',
+      title: 'À emporter',
+      text: 'Pièces fumées et mises sous vide, selon les disponibilités. Demandez ce qui sort du smoker en ce moment.',
+      list: [],
+      action: { label: 'Demander les disponibilités', href: mailto('À emporter · Barbecue d’Éric') },
+    },
+  ],
+};

@@ -1,0 +1,16 @@
+---
+// Page contact.
+import Base from '../../layouts/Base.astro';
+import Widget from '../../components/widgets/Widget.astro';
+import SiteHeader from '../../components/widgets/SiteHeader.astro';
+import ContactBlock from '../../components/widgets/ContactBlock.astro';
+import SiteFooter from '../../components/widgets/SiteFooter.astro';
+import { brand, contact } from '../../data/site';
+---
+<Base title={`Contact · ${brand.name}`} description={`${contact.intro} ${brand.region}.`}>
+  <SiteHeader />
+  <main>
+    <Widget id="contact-page"><ContactBlock /></Widget>
+  </main>
+  <SiteFooter />
+</Base>

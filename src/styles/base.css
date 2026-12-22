@@ -277,3 +277,40 @@ p { text-wrap: pretty; }
   .about-img { aspect-ratio: 4 / 5; }
 }
 @media (max-width: 480px) { .about-facts { grid-template-columns: 1fr; } }
+
+/* --- Hero compact (pages secondaires) ---------------------------------- */
+.hero--compact { min-height: min(70vh, 620px); }
+
+/* --- Encart d'appel (Callout) ------------------------------------------ */
+.callout { position: relative; overflow: hidden; color: #f5f1e8; }
+.callout-img { position: absolute; inset: 0; }
+.callout-overlay { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.85), rgba(0,0,0,.45)); }
+.callout-content { position: relative; display: grid; gap: 16px; justify-items: start; max-width: 620px; padding: clamp(36px, 6vw, 72px); }
+.callout-content .eyebrow { color: inherit; opacity: .85; }
+.callout-title { font-size: clamp(2rem, 4.5vw, 3.4rem); }
+.callout-text { opacity: .85; }
+
+/* --- Navigation : page courante ---------------------------------------- */
+.nav a[aria-current='page'] { color: var(--accent); }
+
+/* --- Page contact ------------------------------------------------------ */
+.contact-block { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(32px, 6vw, 80px); align-items: center; }
+.contact-main { display: grid; gap: 18px; justify-items: start; }
+.contact-title { font-size: clamp(2.6rem, 7vw, 5.4rem); }
+.contact-intro { color: var(--muted); max-width: 34em; font-size: 1.1rem; }
+.contact-email { font-family: var(--font-display); font-size: clamp(1.6rem, 4vw, 2.8rem); color: var(--accent); text-decoration: none; overflow-wrap: anywhere; border-bottom: 2px solid currentColor; }
+.contact-email:hover { color: var(--ink); }
+.contact-zone { color: var(--muted); font-size: .95rem; }
+.contact-zone span { font-family: var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); margin-right: 8px; }
+.contact-img { aspect-ratio: 4 / 5; object-position: 30% 40%; }
+.contact-cards { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: clamp(20px, 3vw, 32px); margin-top: clamp(16px, 3vw, 32px); }
+.contact-card { display: grid; gap: 14px; align-content: start; justify-items: start; padding: clamp(24px, 4vw, 40px); background: var(--surface); scroll-margin-top: 24px; }
+.contact-card-title { font-size: clamp(1.8rem, 3vw, 2.4rem); }
+.contact-card p { color: var(--muted); }
+.contact-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.contact-list li { padding-left: 24px; position: relative; }
+.contact-list li::before { content: '✦'; position: absolute; left: 0; color: var(--accent); font-size: .8em; top: .2em; }
+.contact-card .btn { margin-top: auto; }
+@media (max-width: 800px) { .contact-block { grid-template-columns: 1fr; } .contact-media { order: -1; max-width: 420px; } }
+.site-footer a { text-decoration: none; }
+.site-footer a:hover { color: var(--accent); }

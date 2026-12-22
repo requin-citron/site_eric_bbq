@@ -1,9 +1,9 @@
 ---
-// Enveloppe de démonstration : affiche le nom du widget au-dessus de son rendu.
-interface Props { name: string; id: string; bleed?: boolean }
+// Enveloppe de section. Avec `name`, affiche l'étiquette du widget (page /widgets/ uniquement).
+interface Props { id: string; name?: string; bleed?: boolean }
 const { name, id, bleed = false } = Astro.props;
 ---
-<section class:list={['w', { 'w--bleed': bleed }]} id={id} data-widget={id}>
-  <p class="w-tag"><span>widget</span> {name}</p>
+<section class:list={['w', { 'w--bleed': bleed }]} id={id}>
+  {name && <p class="w-tag"><span>widget</span> {name}</p>}
   <slot />
 </section>

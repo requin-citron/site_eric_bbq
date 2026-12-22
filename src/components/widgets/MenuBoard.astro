@@ -1,0 +1,19 @@
+---
+// Composition d'une offre (barquette) : quantité + produit.
+interface Props { eyebrow?: string; title: string; items: { qty: string; name: string }[]; note?: string }
+const { eyebrow, title, items, note } = Astro.props;
+---
+<div class="menu-board">
+  {eyebrow && <p class="eyebrow menu-eyebrow">{eyebrow}</p>}
+  <h2 class="menu-title">{title}</h2>
+  <ul class="menu-list">
+    {items.map((it) => (
+      <li class="menu-item">
+        <span class="menu-name">{it.name}</span>
+        <span class="menu-dots" aria-hidden="true"></span>
+        <span class="menu-price">{it.qty}</span>
+      </li>
+    ))}
+  </ul>
+  {note && <p class="menu-note">{note}</p>}
+</div>

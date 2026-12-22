@@ -1,0 +1,28 @@
+---
+import { Image } from 'astro:assets';
+import { brand } from '../../data/site';
+---
+<footer class="site-footer" id="contact">
+  <div class="footer-brand">
+    <Image src={brand.logo} alt={brand.name} class="footer-logo" width={120} height={120} densities={[1, 2]} />
+    <div>
+      <p class="brand-name">{brand.name}</p>
+      <p class="brand-sub">{brand.baseline}</p>
+    </div>
+  </div>
+  <div class="footer-cols">
+    <div>
+      <p class="footer-label">Zone</p>
+      <p>{brand.region}</p>
+      <p class="footer-muted">{brand.services}</p>
+    </div>
+    <div>
+      <p class="footer-label">Contact</p>
+      <p class="footer-todo">Téléphone, e-mail et réseaux à compléter</p>
+    </div>
+    <nav class="footer-nav" aria-label="Pied de page">
+      {brand.nav.map((item) => <a href={item.href}>{item.label}</a>)}
+    </nav>
+  </div>
+  <p class="footer-legal">© {new Date().getFullYear()} {brand.name} · Mentions légales</p>
+</footer>

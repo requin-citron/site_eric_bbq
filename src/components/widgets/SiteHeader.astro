@@ -1,0 +1,17 @@
+---
+import { Image } from 'astro:assets';
+import { brand } from '../../data/site';
+---
+<header class="site-header">
+  <a class="brand" href="/">
+    <Image src={brand.logo} alt="" class="brand-logo" width={56} height={56} densities={[1, 2]} loading="eager" />
+    <span class="brand-text">
+      <span class="brand-name">{brand.name}</span>
+      <span class="brand-sub">{brand.tagline}</span>
+    </span>
+  </a>
+  <nav class="nav" aria-label="Navigation principale">
+    {brand.nav.map((item) => <a href={item.href}>{item.label}</a>)}
+  </nav>
+  <a class="btn btn-primary btn-sm" href={brand.cta.href}>{brand.cta.label}</a>
+</header>

@@ -1,0 +1,23 @@
+---
+// Grandes accroches sur fond photo (section « L'appel »).
+import Photo from './Photo.astro';
+import type { Img, Point } from '../../data/site';
+interface Props { eyebrow?: string; title: string; items: Point[]; image: Img; imageAlt: string }
+const { eyebrow, title, items, image, imageAlt } = Astro.props;
+---
+<div class="statement">
+  <Photo src={image} alt={imageAlt} class="statement-img" sizes="100vw" widths={[800, 1400, 2000]} />
+  <div class="statement-overlay" aria-hidden="true"></div>
+  <div class="statement-content">
+    {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+    <h2 class="statement-title">{title}</h2>
+    <div class="statement-items">
+      {items.map((it) => (
+        <div class="statement-item">
+          <h3 class="statement-item-title">{it.title}</h3>
+          <p>{it.text}</p>
+        </div>
+      ))}
+    </div>
+  </div>
+</div>

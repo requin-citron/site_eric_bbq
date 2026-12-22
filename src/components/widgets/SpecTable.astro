@@ -1,0 +1,17 @@
+---
+// Fiche technique pour les organisateurs.
+import SectionHeading from './SectionHeading.astro';
+interface Props { eyebrow?: string; title: string; headers: string[]; rows: string[][] }
+const { eyebrow, title, headers, rows } = Astro.props;
+---
+<div class="spec">
+  <SectionHeading eyebrow={eyebrow} title={title} align="left" />
+  <table class="spec-table">
+    <thead><tr>{headers.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+    <tbody>
+      {rows.map(([poste, besoin]) => (
+        <tr><th scope="row">{poste}</th><td>{besoin}</td></tr>
+      ))}
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,19 @@
+---
+// Liste numérotée : étapes de la méthode ou arguments.
+import SectionHeading from './SectionHeading.astro';
+import type { Point } from '../../data/site';
+interface Props { eyebrow?: string; title: string; intro?: string; steps: Point[] }
+const { eyebrow, title, intro, steps } = Astro.props;
+---
+<div class="process">
+  <SectionHeading eyebrow={eyebrow} title={title} intro={intro} />
+  <ol class="process-list">
+    {steps.map((s, i) => (
+      <li class="process-step">
+        <span class="process-num">{String(i + 1).padStart(2, '0')}</span>
+        <h3 class="process-title">{s.title}</h3>
+        {s.text && <p class="process-text">{s.text}</p>}
+      </li>
+    ))}
+  </ol>
+</div>

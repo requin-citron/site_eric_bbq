@@ -1,0 +1,8 @@
+---
+import Showcase from '../layouts/Showcase.astro';
+import Library from '../components/Library.astro';
+import { brand } from '../data/site';
+---
+<Showcase title={`${brand.name} · Widgets`} description={brand.baseline}>
+  <Library />
+</Showcase>

@@ -1,0 +1,27 @@
+---
+// Bloc photo + texte avec une liste de points (titre en gras + texte).
+import Photo from './Photo.astro';
+import type { Img, Point } from '../../data/site';
+interface Props {
+  eyebrow?: string; title: string; text?: string; points?: Point[];
+  image: Img; imageAlt: string; reverse?: boolean;
+  action?: { label: string; href: string };
+}
+const { eyebrow, title, text, points = [], image, imageAlt, reverse = false, action } = Astro.props;
+---
+<div class:list={['featured', { 'featured--reverse': reverse }]}>
+  <div class="featured-media">
+    <Photo src={image} alt={imageAlt} class="featured-img" sizes="(min-width: 900px) 50vw, 100vw" widths={[600, 900, 1200]} />
+  </div>
+  <div class="featured-body">
+    {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+    <h2 class="featured-title">{title}</h2>
+    {text && <p class="featured-text">{text}</p>}
+    {points.length > 0 && (
+      <ul class="featured-points">
+        {points.map((pt) => <li><strong>{pt.title}</strong> {pt.text}</li>)}
+      </ul>
+    )}
+    {action && <a class="btn btn-primary" href={action.href}>{action.label}</a>}
+  </div>
+</div>

@@ -1,0 +1,9 @@
+---
+import { ribbon } from '../../data/site';
+const items = [...ribbon, ...ribbon];
+---
+<div class="ribbon" aria-label={ribbon.join(', ')}>
+  <div class="ribbon-track" aria-hidden="true">
+    {items.map((t) => <span class="ribbon-item">{t}<span class="ribbon-sep">✦</span></span>)}
+  </div>
+</div>

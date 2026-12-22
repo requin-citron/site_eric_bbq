@@ -1,0 +1,19 @@
+---
+import { badges } from '../../data/site';
+---
+<div class="kit">
+  <div class="kit-row">
+    <a class="btn btn-primary" href="#">Réserver une date</a>
+    <a class="btn btn-secondary" href="#">Les viandes</a>
+    <a class="btn btn-ghost" href="#">Fiche technique</a>
+    <a class="btn btn-link" href="#">Voir le smoker →</a>
+  </div>
+  <div class="kit-row">
+    {badges.map((b) => <span class="badge">{b}</span>)}
+  </div>
+  <div class="kit-row">
+    <span class="stamp">Low<br />&amp; slow</span>
+    <span class="price-tag"><span class="price-tag-label">Barquette Totem</span><span class="price-tag-value">430 g</span></span>
+    <span class="ornament" aria-hidden="true">✦ ✦ ✦</span>
+  </div>
+</div>

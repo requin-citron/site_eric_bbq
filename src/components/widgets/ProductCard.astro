@@ -1,0 +1,16 @@
+---
+import Photo from './Photo.astro';
+import type { Product } from '../../data/site';
+interface Props { product: Product }
+const { product } = Astro.props;
+---
+<article class="product-card">
+  <div class="product-media">
+    <Photo src={product.image} alt={product.alt} class="product-img" sizes="(min-width: 1100px) 20vw, (min-width: 600px) 33vw, 100vw" widths={[300, 500, 800]} />
+    {product.badge && <span class="badge product-badge">{product.badge}</span>}
+  </div>
+  <div class="product-body">
+    <h3 class="product-name">{product.name}</h3>
+    {product.desc && <p class="product-desc">{product.desc}</p>}
+  </div>
+</article>

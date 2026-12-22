@@ -1,0 +1,6 @@
+---
+import { Image } from 'astro:assets';
+interface Props { src: ImageMetadata; alt: string; class?: string; sizes?: string; widths?: number[]; loading?: 'lazy' | 'eager' }
+const { src, alt, class: cls, sizes = '(min-width: 900px) 33vw, 100vw', widths = [400, 800, 1200], loading = 'lazy' } = Astro.props;
+---
+<Image src={src} alt={alt} class:list={['photo', cls]} widths={widths} sizes={sizes} loading={loading} />

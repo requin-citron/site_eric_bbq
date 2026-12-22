@@ -1,0 +1,13 @@
+---
+import ProductCard from './ProductCard.astro';
+import SectionHeading from './SectionHeading.astro';
+import type { Product } from '../../data/site';
+interface Props { eyebrow?: string; title: string; intro?: string; products: Product[] }
+const { eyebrow, title, intro, products } = Astro.props;
+---
+<div class="product-section">
+  <SectionHeading eyebrow={eyebrow} title={title} intro={intro} />
+  <div class="product-grid">
+    {products.map((p) => <ProductCard product={p} />)}
+  </div>
+</div>

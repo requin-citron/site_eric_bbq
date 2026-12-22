@@ -1,7 +1,7 @@
 // La voie du combattant : second arbre, cours du dojo, QTE.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as G from '../src/scripts/smoker-game/game';
-import { BOUNDS, KEYS, MIN_GAP_RADII, MOVES, pfDist, SCORE, accuracy, difficulty, gradeLetter, judge, keyFromCode, makeChart } from '../src/scripts/smoker-game/dojo-lessons';
+import { PLAYFIELD, KEYS, MIN_GAP_RADII, MOVES, pfDist, SCORE, accuracy, difficulty, gradeLetter, judge, keyFromCode, makeChart } from '../src/scripts/smoker-game/dojo-lessons';
 import { MOVES_3D, REACTIONS } from '../src/scripts/smoker-game/dojo-clips';
 import { revive } from '../src/scripts/smoker-game/save';
 
@@ -149,8 +149,8 @@ describe('partition (jeu de rythme)', () => {
         expect(n.i).toBe(i);
         expect(n.time).toBeCloseTo(n.beat * c.beat, 9);
         expect(n.end).toBeGreaterThanOrEqual(n.time);
-        expect(n.x).toBeGreaterThanOrEqual(BOUNDS.x0); expect(n.x).toBeLessThanOrEqual(BOUNDS.x1);
-        expect(n.y).toBeGreaterThanOrEqual(BOUNDS.y0); expect(n.y).toBeLessThanOrEqual(BOUNDS.y1);
+        expect(n.x).toBeGreaterThanOrEqual(PLAYFIELD.x0); expect(n.x).toBeLessThanOrEqual(PLAYFIELD.x1);
+        expect(n.y).toBeGreaterThanOrEqual(PLAYFIELD.y0); expect(n.y).toBeLessThanOrEqual(PLAYFIELD.y1);
         expect(MOVES[id]).toContain(n.move);
         expect(KEYS).toContain(n.key);
         if (i > 0) {

@@ -29,7 +29,7 @@ export class Nuke {
   private audio: AudioContext | null = null;
 
   constructor(
-    private scene: THREE.Scene,
+    scene: THREE.Scene,
     groundZero: THREE.Vector3,
     private onFlash: () => void,
     private onEnd: () => void,

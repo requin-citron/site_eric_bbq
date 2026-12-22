@@ -110,7 +110,7 @@ function mount(api: Api, drawer: HTMLElement) {
     }
     status.textContent = `Jour ${dayOf(s)} ${clockLabel(s)} · ×${api.speed} · ${Math.round(s.temp)} °C · ${Math.floor(s.money)} € · ${fps} i/s · ${api.history.length} points de retour`;
     const det = inspect.closest('details')!;
-    if (det.open) inspect.textContent = JSON.stringify(s, (k, v) => (typeof v === 'number' ? +v.toFixed(3) : v), 2);
+    if (det.open) inspect.textContent = JSON.stringify(s, (_k, v) => (typeof v === 'number' ? +v.toFixed(3) : v), 2);
   }, 250);
 
   note('Banc de test prêt');

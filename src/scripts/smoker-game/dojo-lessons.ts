@@ -97,8 +97,6 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
  * Les distances sont mesurées en hauteurs d'aire de jeu, donc valables sur tous les écrans.
  */
 export const PLAYFIELD = { aspect: 4 / 3, x0: 0.07, x1: 0.93, y0: 0.1, y1: 0.9 };
-/** @deprecated nom historique */
-export const BOUNDS = PLAYFIELD;
 /** Distance entre deux points de l'aire de jeu, en hauteurs d'aire. */
 export const pfDist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * PLAYFIELD.aspect, a.y - b.y);
 /** Écart minimal entre deux cercles visibles en même temps (en rayons) : jamais de chevauchement. */

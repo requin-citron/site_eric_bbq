@@ -20,4 +20,11 @@ const devOnlyPages = {
 // https://astro.build/config
 export default defineConfig({
   integrations: [devOnlyPages],
+  vite: {
+    build: {
+      // Le jeu (/jeu/) embarque three.js : ~730 Ko minifiés, ~200 Ko une fois compressés (gzip).
+      // C'est attendu pour un jeu 3D et ce script n'est chargé que sur la page du jeu, pas sur le site.
+      chunkSizeWarningLimit: 900,
+    },
+  },
 });

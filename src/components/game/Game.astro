@@ -287,6 +287,13 @@ const { saveKey } = Astro.props;
         <button type="button" class="btn btn-ghost btn-sm" data-act="new-game">Nouvelle partie</button>
       </section>
       <section class="gd-sec">
+        <h3>Tutoriel <small>la visite guidée, affichée une fois par session</small></h3>
+        <div class="gd-row-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-act="tuto" data-arg="base">Revoir le tuto</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="tuto" data-arg="phase2" data-f="tutoP2" hidden>Tuto de la phase 2</button>
+        </div>
+      </section>
+      <section class="gd-sec">
         <h3>Graphismes <small>si le jeu rame, passe en économie</small></h3>
         <div class="gd-choice" role="radiogroup" aria-label="Qualité graphique">
           <label><input type="radio" name="quality" value="auto" data-quality /> Auto <small>s’adapte à ta machine</small></label>

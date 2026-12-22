@@ -64,6 +64,7 @@ Les tests ([Vitest](https://vitest.dev)) sont dans `tests/` :
 | `tests/dev-tools.test.ts`   | Chaque outil et chaque scénario du banc de test `/dev/` fonctionne |
 | `tests/thieves.test.ts`     | Phase 2 : arrivée des voleurs, butin (plafonné), vol, combat (difficulté selon ton niveau), récompense |
 | `tests/streak.test.ts`      | Série de victoires : récompenses automatiques (3, 5, 7), durcissement, boss (8, 9, 10), bombe et fin de partie |
+| `tests/tutorial.test.ts`    | Tutos guidés : étapes complètes, cibles existantes (interface et objets 3D), la phase 2 couvre voleurs, dojo, série, boss et bombe |
 | `tests/dojo.test.ts`        | Voie du combattant : second arbre, inscriptions, cours, niveaux ; partitions de rythme (tempo, densité, difficulté croissante, finisher), jugement, précision, lettres, animations de chaque technique |
 
 Si un test de `regression.test.ts` casse après un changement d’équilibrage voulu, relis le diff affiché, puis lance `npm run test:update` et commite les fichiers `.snap` mis à jour.
@@ -88,7 +89,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 | Widgets (composants)                  | `src/components/widgets/`                   |
 | Pages                                 | `src/pages/`                                |
 | Jeu : composant de page              | `src/components/game/Game.astro`            |
-| Jeu : simulation / 3D / interface     | `src/scripts/smoker-game/` (`game.ts`, `scene.ts`, `main.ts`, `save.ts` pour la sauvegarde localStorage, `decor.ts` pour la place du village, dojo : `dojo-lessons.ts` partitions et jugement, `dojo-rig.ts` combattants articulés, `dojo-clips.ts` techniques en images-clés, `dojo.ts` mise en scène, `dojo-audio.ts` musique et bruitages, `dojo-ui.ts` écran et notes, `nuke.ts` la bombe de fin de partie), style `src/styles/game.css` |
+| Jeu : simulation / 3D / interface     | `src/scripts/smoker-game/` (`game.ts`, `scene.ts`, `main.ts`, `save.ts` pour la sauvegarde localStorage, `decor.ts` pour la place du village, dojo : `dojo-lessons.ts` partitions et jugement, `dojo-rig.ts` combattants articulés, `dojo-clips.ts` techniques en images-clés, `dojo.ts` mise en scène, `dojo-audio.ts` musique et bruitages, `dojo-ui.ts` écran et notes, `nuke.ts` la bombe de fin de partie, `fair*.ts` le chamboule-tout, `tutorial.ts` les tutos guidés phase 1 et phase 2), style `src/styles/game.css` |
 
 > ⚠ L’e-mail de contact est provisoire (`eric@exemple.fr`). Il faut le remplacer dans `src/data/site.ts` (constante `email`) avant la mise en ligne.
 

@@ -102,6 +102,8 @@ export class SmokerScene {
   /** Clapet d'air réglable directement sur le foyer (manette à faire glisser). */
   private damper!: { lever: THREE.Group; knob: THREE.MeshStandardMaterial; hit: THREE.Mesh; label: THREE.Sprite; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; pivot: THREE.Object3D; shown: number; pct: number };
   private draggingVent = false;
+  /** Objets 3D que le tuto peut montrer du doigt. */
+  readonly anchors: Record<string, THREE.Object3D> = {};
   private portrait: boolean | null = null;
   private ventHint = true;
   /** Appelé quand le joueur fait glisser la manette du clapet (valeur 0–1). */
@@ -350,6 +352,8 @@ export class SmokerScene {
     fb.add(ventDisc);
     smoker.add(tag(fb, { action: 'log' }, 'Foyer : ajouter une bûche'));
     this.buildDamper(smoker, fb.position);
+    this.anchors.firebox = fb;
+    this.anchors.smoker = smoker;
 
     // Cheminée
     const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.9, 16), steel);
@@ -389,6 +393,7 @@ export class SmokerScene {
     const wood = new THREE.MeshStandardMaterial({ color: 0x5a3f28, roughness: 0.85 });
     const stand = new THREE.Group();
     stand.position.copy(TABLE);
+    this.anchors.stand = stand;
     const top = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.07, 1.9), wood);
     top.position.y = 0.88;
     top.castShadow = top.receiveShadow = true;
@@ -703,6 +708,7 @@ export class SmokerScene {
     const plate = new THREE.Mesh(new THREE.CircleGeometry(R, 48, Math.PI, Math.PI).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: dial, roughness: 0.6, metalness: 0.2 }));
     plate.receiveShadow = true;
     pivot.add(plate);
+    this.anchors.damper = plate;
     // Levier
     const lever = new THREE.Group();
     pivot.add(lever);
@@ -774,6 +780,25 @@ export class SmokerScene {
       g.fillStyle = '#ff6300'; g.font = '800 40px "Barlow Condensed", Arial Narrow, sans-serif'; g.fillText(`${pct} %`, 128, 78);
       d.tex.needsUpdate = true;
     }
+  }
+
+  /** Rectangle à l'écran (px, relatif à la fenêtre) d'un objet 3D, pour le tuto. */
+  screenRect(name: string): { x: number; y: number; w: number; h: number } | null {
+    const o = name === 'lid' ? this.lid : name === 'woodpile' ? this.woodpile : this.anchors[name];
+    if (!o) return null;
+    const box = new THREE.Box3().setFromObject(o);
+    if (box.isEmpty()) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(this.camera);
+      if (v.z > 1) return null; // derrière la caméra
+      const px = r.left + ((v.x + 1) / 2) * r.width, py = r.top + ((1 - v.y) / 2) * r.height;
+      x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
+    }
+    x0 = Math.max(r.left, x0); y0 = Math.max(r.top, y0); x1 = Math.min(r.right, x1); y1 = Math.min(r.bottom, y1);
+    return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
   }
 
   /** Téléporte la caméra au dojo, ou ramène sur la place. */

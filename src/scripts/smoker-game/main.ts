@@ -7,9 +7,10 @@ import {
 } from './game';
 import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
+import { setupTutorial } from './tutorial';
 import { setupFair } from './fair-ui';
 import { BOSSES, BOSS_POWER_BONUS, COMBAT, INSTA, buyInsta, callThief, canCallThief, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
-import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
+import { DEFAULT_KEY, SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
 export type GameApi = ReturnType<typeof start>;
 
@@ -58,6 +59,15 @@ function start(root: HTMLElement) {
     save: () => save(s, history, saveKey),
   });
   let treeTab: 'base' | 'combat' | 'streak' = 'base';
+  const tuto = setupTutorial({
+    root, scene,
+    pause: () => { const v = speed; setSpeed(0); return v; },
+    resume: (v) => setSpeed(v),
+  });
+  /** Le bon tuto au bon moment : phase 2 si on y est, sinon le fumoir (une fois par session). */
+  // (pas d'ouverture automatique sur le banc de test /dev/ : il se relance depuis Réglages)
+  const autoTuto = () => { if (!saveKey || saveKey === DEFAULT_KEY) setTimeout(() => tuto.maybe(inPhase2(s) && s.phase2Seen ? 'phase2' : 'base'), 350); };
+
   const fair = setupFair({
     root, scene,
     state: () => s,
@@ -105,7 +115,13 @@ function start(root: HTMLElement) {
       case 'open': openDialog(arg); break;
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
-      case 'start': $('[data-intro]').hidden = true; setSpeed(1); break;
+      case 'start': $('[data-intro]').hidden = true; setSpeed(1); autoTuto(); break;
+      case 'tuto': {
+        root.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+        const which = arg as 'base' | 'phase2';
+        setTimeout(() => tuto.start(which), 150);
+        break;
+      }
       case 'buy-insta': buyInsta(s); break;
       case 'call-thief': callThief(s); break;
       case 'open-fair': if (!dojo.isOpen() && !s.nuked) fair.open(); break;
@@ -124,10 +140,12 @@ function start(root: HTMLElement) {
         $('[data-phase2]').hidden = true;
         save(s, history, saveKey);
         setSpeed(lastSpeed || 1);
+        setTimeout(() => tuto.start('phase2'), 350); // première entrée en phase 2 : on explique toujours
         break;
       case 'new-game':
         if (!s.over && history.length > 1 && !confirm('Effacer la partie en cours et recommencer à zéro ?')) break;
         newGame();
+        autoTuto();
         break;
       case 'rewind': restore(Number(arg)); break;
       case 'clean-history':
@@ -167,7 +185,7 @@ function start(root: HTMLElement) {
     if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!$('[data-intro]').hidden || !$('[data-over]').hidden || !$('[data-phase2]').hidden || !$('[data-nuke-end]').hidden || scene.mode === 'nuke') return;
     const k = e.key.toLowerCase();
-    if (root.querySelector('dialog[open]') || dojo.isOpen() || fair.isOpen()) return;
+    if (root.querySelector('dialog[open]') || dojo.isOpen() || fair.isOpen() || tuto.isOpen()) return;
     if (k === 't') { fair.open(); return; }
     if (k === '-' || k === '+' || k === '=') { setVent(s, s.vent + (k === '-' ? -0.05 : 0.05)); refresh(true); return; }
     if (k === 'v' && canCallThief(s)) { callThief(s); refresh(true); return; }
@@ -235,6 +253,7 @@ function start(root: HTMLElement) {
     resume();
   }
   function renderSettings() {
+    field('tutoP2').hidden = !inPhase2(s);
     syncQualityUi();
     set(field('historyCount'), `${history.length} point${history.length > 1 ? 's' : ''} de retour enregistré${history.length > 1 ? 's' : ''}`);
     root.querySelector<HTMLButtonElement>('[data-act="clean-history"]')!.disabled = history.length <= 1;

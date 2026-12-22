@@ -8,7 +8,7 @@ import {
 import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
 import { setupFair } from './fair-ui';
-import { BOSSES, BOSS_POWER_BONUS, COMBAT, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
+import { BOSSES, BOSS_POWER_BONUS, COMBAT, INSTA, buyInsta, callThief, canCallThief, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
 export type GameApi = ReturnType<typeof start>;
@@ -106,6 +106,8 @@ function start(root: HTMLElement) {
       case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
       case 'speed': setSpeed(Number(arg)); break;
       case 'start': $('[data-intro]').hidden = true; setSpeed(1); break;
+      case 'buy-insta': buyInsta(s); break;
+      case 'call-thief': callThief(s); break;
       case 'open-fair': if (!dojo.isOpen() && !s.nuked) fair.open(); break;
       case 'open-streak': treeTab = 'streak'; for (const k of ['tree', 'ctree', 'streakTree']) delete keys[k]; openDialog('tree'); break;
       case 'nuke':
@@ -155,6 +157,7 @@ function start(root: HTMLElement) {
     const k = e.key.toLowerCase();
     if (root.querySelector('dialog[open]') || dojo.isOpen() || fair.isOpen()) return;
     if (k === 't') { fair.open(); return; }
+    if (k === 'v' && canCallThief(s)) { callThief(s); refresh(true); return; }
     if (k === 'a') { openDialog('shop'); return; }
     if (k === 'u') { openDialog('tree'); return; }
     if (k === 's') { openDialog('settings'); return; }
@@ -379,6 +382,13 @@ function start(root: HTMLElement) {
       field('streak').title = `Série de victoires : ${s.streak} (record ${s.bestStreak})${next ? `. Prochaine récompense à ${next.at} : ${next.name}` : ''}`;
     }
     field('nukeBtn').hidden = !s.nukeReady || s.nuked;
+    // Story Insta : bouton pour appeler un voleur (désactivé tant qu'un voleur est déjà là)
+    for (const name of ['callBtn', 'ksCall']) {
+      const b = field(name) as HTMLButtonElement;
+      b.hidden = !s.insta || !inPhase2(s) || s.nuked;
+      b.disabled = !canCallThief(s);
+      b.title = s.thief ? 'Un voleur est déjà sur la place' : 'Faire venir un voleur tout de suite (V)';
+    }
     // Panneau de série, toujours visible en phase 2 : on voit la bombe arriver
     const ks = $('[data-ks]');
     ks.hidden = !inPhase2(s) || dojo.isOpen() || scene.mode === 'nuke' || s.nuked;
@@ -463,7 +473,14 @@ function start(root: HTMLElement) {
     stree.hidden = treeTab !== 'streak';
     if (stree.closest('dialog')!.open && treeTab === 'streak') {
       const boss = nextBoss(s);
-      rebuild('streakTree', `${s.streak}|${s.bestStreak}|${s.nukeReady}|${s.bodyguard}|${s.billets}|${s.clock < s.tourneeUntil}`, stree, () => `
+      rebuild('streakTree', `${s.streak}|${s.bestStreak}|${s.nukeReady}|${s.bodyguard}|${s.billets}|${s.clock < s.tourneeUntil}|${s.insta}|${!!s.thief}`, stree, () => `
+        <div class="tree-node insta-node" data-state="${s.insta ? 'owned' : 'available'}">
+          <span class="tree-tier" aria-hidden="true">${s.insta ? '✓' : '★'}</span>
+          <div class="tree-body"><strong>${INSTA.name}</strong><p>${INSTA.desc}</p>
+          ${s.insta
+            ? `<button type="button" class="btn btn-primary btn-sm" data-act="call-thief" ${canCallThief(s) ? '' : 'disabled'}>${s.thief ? 'Un voleur est déjà là' : 'Appeler un voleur'}</button>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-act="buy-insta" data-cost="${INSTA.cost}">Poster la story · ${INSTA.cost.toLocaleString('fr-FR')} €</button>`}
+          </div></div>
         <p class="ctree-intro">Récompenses automatiques à chaque palier de victoires <strong>d’affilée</strong> contre les voleurs. Une défaite, un voleur laissé filer ou un temps écoulé, et la série retombe à zéro. Chaque victoire rend le voleur suivant plus coriace, et les trois derniers sont des boss.</p>
         <p class="streak-now">🔥 Série actuelle : <strong>${s.streak}</strong> · record : <strong>${s.bestStreak}</strong>${boss ? ` · prochain adversaire : <strong class="is-boss">${BOSSES[boss].name}</strong>` : ''}</p>
         <ol class="streak-track">${STREAK_REWARDS.map((r) => {
@@ -477,6 +494,7 @@ function start(root: HTMLElement) {
             </div></li>`;
         }).join('')}</ol>
         <p class="ctree-intro">Les boss : ${[8, 9, 10].map((b) => `<strong>${BOSSES[b].name}</strong> (${b}ᵉ victoire, ${Math.round((BOSSES[b].required - BOSS_POWER_BONUS) * 100)} à ${Math.round(BOSSES[b].required * 100)} % de précision selon ta puissance)`).join(', ')}.</p>`);
+      stree.querySelectorAll<HTMLButtonElement>('[data-cost]').forEach((b) => { b.disabled = s.money < Number(b.dataset.cost); });
     }
     root.querySelectorAll<HTMLElement>('[data-tree-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.treeTab === treeTab)));
     if (ctree.closest('dialog')!.open && treeTab === 'combat') {

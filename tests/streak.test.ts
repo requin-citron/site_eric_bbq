@@ -176,3 +176,47 @@ describe('boss et bombe', () => {
     expect([s.streak, s.bestStreak, s.nukeReady, s.nuked]).toEqual([0, 0, false, false]);
   });
 });
+
+describe('Story Insta du Roi du Barbecue (appeler un voleur)', () => {
+  it('coûte 10 000 €, seulement en phase 2', () => {
+    const s1 = G.createState();
+    s1.money = 50_000;
+    expect(G.buyInsta(s1)).toBe(false); // phase 1
+    const s = phase2();
+    s.money = 9_999;
+    expect(G.buyInsta(s)).toBe(false);
+    s.money = 12_000;
+    expect(G.buyInsta(s)).toBe(true);
+    expect(s.money).toBe(2_000);
+    expect(G.buyInsta(s)).toBe(false); // déjà achetée
+  });
+
+  it('sans la compétence, impossible d’appeler un voleur', () => {
+    const s = phase2();
+    expect(G.canCallThief(s)).toBe(false);
+    expect(G.callThief(s)).toBeNull();
+    expect(s.thief).toBeNull();
+  });
+
+  it('avec la compétence, un voleur arrive tout de suite (un seul à la fois)', () => {
+    const s = phase2();
+    s.insta = true;
+    const t = G.callThief(s);
+    expect(t).not.toBeNull();
+    expect(s.thief).toBe(t);
+    expect(G.canCallThief(s)).toBe(false);
+    expect(G.callThief(s)).toBeNull();
+  });
+
+  it('permet d’enchaîner la série jusqu’à la bombe sans attendre', () => {
+    const s = phase2();
+    s.insta = true;
+    for (let i = 0; i < 10; i++) {
+      G.callThief(s);
+      if (s.thief) G.resolveFight(s, 1); // victoire nette (le garde du corps peut aussi s'en charger)
+    }
+    expect(s.streak).toBe(10);
+    expect(s.nukeReady).toBe(true);
+  });
+});
+

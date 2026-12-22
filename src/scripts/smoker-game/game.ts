@@ -131,6 +131,7 @@ export interface State {
   nukeReady: boolean;    // la bombe peut être lancée
   nuked: boolean;        // la place a été atomisée : partie terminée
   fair: { played: number; won: number; net: number }; // chamboule-tout : parties, gagnées, bilan (€)
+  insta: boolean;        // compétence « Story Insta » : on peut appeler un voleur
   messages: Message[];
   nextId: number;
 }
@@ -143,7 +144,7 @@ export function createState(): State {
     upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
     fridge: { saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 },
     martial: { bjj: { unlocked: false, level: 0 }, muay: { unlocked: false, level: 0 }, mma: { unlocked: false, level: 0 } },
-    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, bodyguard: false, billets: false, nukeReady: false, nuked: false, fair: { played: 0, won: 0, net: 0 },
+    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, bodyguard: false, billets: false, nukeReady: false, nuked: false, fair: { played: 0, won: 0, net: 0 }, insta: false,
     messages: [], nextId: 1,
   };
 }
@@ -556,6 +557,32 @@ export function fairSettle(s: State, bet: number, knocked: number, mult: number)
   if (mult > 1) s.fair.won += 1;
   say(s, mult > 1 ? `Chamboule-tout : ${knocked} boîtes, +${gain} € !` : mult > 0 ? `Chamboule-tout : ${knocked} boîtes, ${gain} € récupérés.` : `Chamboule-tout : perdu (${bet} €).`, mult > 1 ? 'good' : mult > 0 ? 'info' : 'bad');
   return gain;
+}
+
+/* ---------- Compétence « Story Insta du Roi du Barbecue » ---------- */
+
+export const INSTA = {
+  name: 'Story Insta du Roi du Barbecue',
+  desc: 'Tu postes une story « Viens me voler si t’es un homme » devant ton fumoir. Les voleurs accourent : débloque le bouton « Appeler un voleur » pour enchaîner les combats et faire monter ta série.',
+  cost: 10_000,
+};
+
+export function buyInsta(s: State): boolean {
+  if (s.insta || !inPhase2(s) || s.money < INSTA.cost) return false;
+  s.money -= INSTA.cost;
+  s.insta = true;
+  say(s, 'Story publiée : 12 000 vues, 3 menaces, 1 voleur en route.', 'good');
+  return true;
+}
+
+/** Peut-on appeler un voleur maintenant ? (compétence, phase 2, aucun voleur déjà sur la place) */
+export const canCallThief = (s: State) => s.insta && inPhase2(s) && !s.thief && !s.nuked && !s.over;
+
+/** Fait venir un voleur tout de suite (sans attendre le prochain passage). */
+export function callThief(s: State): Thief | null {
+  if (!canCallThief(s)) return null;
+  say(s, 'Tu relances ta story… un voleur mord à l’hameçon !', 'info');
+  return spawnThief(s);
 }
 
 /** La bombe : la partie est terminée (il faudra en recommencer une). */

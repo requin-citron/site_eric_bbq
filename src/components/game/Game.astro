@@ -45,6 +45,7 @@ const { saveKey } = Astro.props;
         <span>Série</span><strong data-f="ksCount">0</strong><em data-f="ksBest"></em>
       </button>
       <ol class="ks-list" data-ks-list></ol>
+      <button type="button" class="ks-call" data-act="call-thief" data-f="ksCall" hidden>Appeler un voleur</button>
     </aside>
     <div class="fair" data-fair hidden>
       <div class="fair-stage" data-fair-stage></div>
@@ -179,6 +180,7 @@ const { saveKey } = Astro.props;
       <div class="gp-row">
         <button type="button" class="btn btn-primary" data-act="open" data-arg="shop">Acheter <kbd>A</kbd></button>
         <button type="button" class="btn btn-ghost" data-act="open" data-arg="tree">Améliorations <span class="gp-count" data-f="treeCount"></span> <kbd>U</kbd></button>
+        <button type="button" class="btn btn-primary gp-call" data-act="call-thief" data-f="callBtn" hidden>Appeler un voleur <kbd>V</kbd></button>
         <button type="button" class="btn btn-ghost gp-fair" data-act="open-fair">Chamboule-tout <kbd>T</kbd></button>
         <button type="button" class="btn btn-primary gp-nuke" data-act="nuke" data-f="nukeBtn" hidden>☢ Lancer la bombe</button>
         <button type="button" class="btn btn-ghost gp-dojo" data-act="open-dojo" data-f="dojoBtn" hidden>🥋 Dojo <kbd>D</kbd></button>

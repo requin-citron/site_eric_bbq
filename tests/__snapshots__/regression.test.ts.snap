@@ -91,6 +91,7 @@ exports[`références figées > constantes d’équilibrage 1`] = `
       "saucisses": 3,
     },
     "fuel": 0,
+    "insta": false,
     "intensity": 0,
     "lid": false,
     "logs": 8,

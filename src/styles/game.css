@@ -612,3 +612,11 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 
 .vs[data-boss="thief"] { --boss: #3a0d0d; --boss2: #ff5a3c; }
 .vs[data-boss="lesson"] { --boss: #1e3d22; --boss2: #9fd18b; }
+
+/* ---------- Story Insta : appeler un voleur ---------- */
+.insta-node { margin-bottom: 14px; border-color: #d62976 !important; background: linear-gradient(120deg, rgba(214, 41, 118, .12), rgba(250, 126, 30, .1)) !important; }
+.insta-node .tree-tier { border-color: #d62976 !important; color: #ff8ab8 !important; }
+.gp-call { background: #d62976 !important; color: #fff !important; }
+.ks-call { width: calc(100% - 12px); margin: 0 6px 6px; padding: 7px; background: #d62976; color: #fff; border: 0; cursor: pointer; font-family: var(--font-label); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+.ks-call:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 860px) { .ks-call { display: none; } }

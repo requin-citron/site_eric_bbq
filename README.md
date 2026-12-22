@@ -43,6 +43,7 @@ npm run dev       # http://localhost:4321, rechargement automatique
 | Grand public  | `/`            |
 | Organisateurs | `/evenements/` |
 | Contact       | `/contact/`    |
+| Jeu 3D (Low & Slow Tycoon) | `/jeu/` |
 | Widgets (démo, non indexée) | `/widgets/` |
 
 ## Où modifier quoi
@@ -56,6 +57,7 @@ npm run dev       # http://localhost:4321, rechargement automatique
 | Mise en page commune des widgets      | `src/styles/base.css`                       |
 | Widgets (composants)                  | `src/components/widgets/`                   |
 | Pages                                 | `src/pages/`                                |
+| Jeu : simulation / 3D / interface     | `src/scripts/smoker-game/` (`game.ts`, `scene.ts`, `main.ts`), style `src/styles/game.css` |
 
 > ⚠ L’e-mail de contact est provisoire (`eric@exemple.fr`). Il faut le remplacer dans `src/data/site.ts` (constante `email`) avant la mise en ligne.
 

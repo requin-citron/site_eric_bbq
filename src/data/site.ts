@@ -40,6 +40,7 @@ export const brand = {
     { label: 'Les viandes', href: '/#viandes' },
     { label: 'À emporter', href: '/#emporter' },
     { label: 'Événements', href: '/evenements/' },
+    { label: 'Le jeu', href: '/jeu/' },
   ],
   cta: { label: 'Contact', href: '/contact/' },
 };

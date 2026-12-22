@@ -1,0 +1,349 @@
+// Low & Slow Tycoon : boucle de jeu et interface HTML.
+import {
+  BRANCHES, LOG_PACKS, PRODUCTS, PRODUCT_IDS, UPGRADES, ZONE,
+  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
+  qualityOf, serve, setVent, slotCount, stars, statusOf, step, toggleLid,
+  type MeatStatus, type ProductId, type State, type UpgradeId,
+} from './game';
+import { SmokerScene, type Pick } from './scene';
+
+const root = document.querySelector<HTMLElement>('[data-game]');
+if (root) start(root);
+
+function start(root: HTMLElement) {
+  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+  const field = (name: string) => root.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
+  let s: State = createState();
+  let speed = 0;           // 0 = pause (écran d'accueil)
+  let lastSpeed = 1;
+  const BEST_KEY = 'low-slow-tycoon-best';
+
+  const stage = $('[data-canvas]');
+  const tip = $('[data-tip]');
+  let scene: SmokerScene;
+  try {
+    scene = new SmokerScene(stage, (p) => onPick(p), (label, x, y) => {
+      tip.hidden = !label;
+      if (label) { tip.textContent = label; tip.style.transform = `translate(${x + 14}px, ${y + 14}px)`; }
+    });
+  } catch {
+    $('[data-nogl]').hidden = false;
+    return;
+  }
+
+  /* ---------- Actions ---------- */
+
+  function onPick(p: Pick) {
+    if (speed === 0 && !$('[data-intro]').hidden) return;
+    if (p.action === 'log') addLog(s);
+    else if (p.action === 'lid') toggleLid(s);
+    else if (p.action === 'meat') pullMeat(s, p.slot);
+    else if (p.action === 'customer') serve(s, p.id);
+    refresh(true);
+  }
+
+  root.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    if (!el || (el as HTMLButtonElement).disabled) return;
+    const arg = el.dataset.arg ?? '';
+    switch (el.dataset.act) {
+      case 'log': addLog(s); break;
+      case 'lid': toggleLid(s); break;
+      case 'load': {
+        const slot = s.slots.findIndex((m, i) => !m && i < slotCount(s));
+        if (slot < 0) s.messages.push({ text: 'La grille est pleine.', tone: 'warn' });
+        else loadMeat(s, slot, arg as ProductId);
+        break;
+      }
+      case 'pull': pullMeat(s, Number(arg)); break;
+      case 'serve': serve(s, Number(arg)); break;
+      case 'buy-logs': buyLogs(s, Number(arg)); break;
+      case 'buy-meat': buyMeat(s, arg as ProductId); break;
+      case 'upgrade': buyUpgrade(s, arg as UpgradeId); break;
+      case 'open': openDialog(arg); break;
+      case 'close': (el.closest('dialog') as HTMLDialogElement).close(); break;
+      case 'speed': setSpeed(Number(arg)); break;
+      case 'start': $('[data-intro]').hidden = true; setSpeed(1); break;
+      case 'restart':
+        s = createState();
+        for (const k of Object.keys(keys)) delete keys[k];
+        $('[data-over]').hidden = true;
+        setSpeed(1);
+        break;
+    }
+    refresh(true);
+  });
+
+  const vent = $<HTMLInputElement>('[data-vent]');
+  vent.addEventListener('input', () => { setVent(s, Number(vent.value) / 100); refresh(true); });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!$('[data-intro]').hidden || !$('[data-over]').hidden) return;
+    const k = e.key.toLowerCase();
+    if (root.querySelector('dialog[open]')) return;
+    if (k === 'a') { openDialog('shop'); return; }
+    if (k === 'u') { openDialog('tree'); return; }
+    if (k === 'b') addLog(s);
+    else if (k === 'c') toggleLid(s);
+    else if (k === ' ') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
+    else if (['1', '2', '3'].includes(k)) setSpeed([1, 2, 4][Number(k) - 1]);
+    else return;
+    refresh(true);
+  });
+
+  // Les menus mettent le jeu en pause et le relancent à la fermeture.
+  let speedBeforeDialog = 0;
+  function openDialog(name: string) {
+    const dlg = root.querySelector<HTMLDialogElement>(`[data-dlg="${name}"]`);
+    if (!dlg || dlg.open) return;
+    root.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+    speedBeforeDialog = speed;
+    setSpeed(0);
+    refresh(true);
+    dlg.showModal();
+  }
+  root.querySelectorAll<HTMLDialogElement>('dialog').forEach((d) => {
+    d.addEventListener('close', () => { if (!root.querySelector('dialog[open]')) setSpeed(speedBeforeDialog); });
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); // clic sur le fond
+  });
+
+  function setSpeed(v: number) {
+    speed = v;
+    if (v) lastSpeed = v;
+    root.querySelectorAll<HTMLButtonElement>('[data-act="speed"]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.arg) === v)));
+  }
+
+  /* ---------- Rendu de l'interface ---------- */
+
+  const keys: Record<string, string> = {};
+  const rebuild = (name: string, key: string, el: HTMLElement, html: () => string) => {
+    if (keys[name] === key) return false;
+    keys[name] = key;
+    el.innerHTML = html();
+    return true;
+  };
+  const set = (el: Element | null, text: string) => { if (el && el.textContent !== text) el.textContent = text; };
+  const euro = (n: number) => `${Math.floor(n)} €`;
+  const STATUS: Record<MeatStatus, string> = { raw: 'Cru', cooking: 'Cuisson', stall: 'Plateau (stall)', ready: 'À point !', dry: 'Trop cuit' };
+
+  function refresh(force = false) {
+    if (force) uiTimer = 1;
+    // Barre du haut
+    set(field('day'), `Jour ${dayOf(s)}`);
+    set(field('clock'), clockLabel(s));
+    set(field('open'), isOpen(s) ? 'Stand ouvert' : 'Stand fermé');
+    field('open').classList.toggle('is-open', isOpen(s));
+    set(field('money'), euro(s.money));
+    set(field('rep'), '★'.repeat(Math.round(s.rep)) + '☆'.repeat(5 - Math.round(s.rep)));
+    field('rep').title = `Réputation ${s.rep.toFixed(1)} / 5`;
+
+    // Jauge du fumoir
+    const pct = (v: number) => `${Math.min(100, Math.max(0, (v / 220) * 100))}%`;
+    field('gaugeFill').style.height = pct(s.temp);
+    const zone = field('gaugeZone');
+    zone.style.bottom = pct(ZONE.min);
+    zone.style.height = `${((ZONE.max - ZONE.min) / 220) * 100}%`;
+    set(field('temp'), `${Math.round(s.temp)}°C`);
+    const tz = s.temp < ZONE.min - 5 ? 'cold' : s.temp > 160 ? 'hot' : s.temp > ZONE.max + 5 ? 'warm' : 'ok';
+    field('gauge').dataset.zone = tz;
+    set(field('tempHint'), { cold: 'Trop froid', ok: 'Low & slow', warm: 'Un peu chaud', hot: 'Ça brûle !' }[tz]);
+    field('fuel').style.width = `${s.fuel}%`;
+    const smoke = s.smokeQ < 0 ? 'none' : s.smokeQ > 0.6 ? 'blue' : s.smokeQ > 0.35 ? 'grey' : 'white';
+    field('smoke').dataset.smoke = smoke;
+    set(field('smokeLabel'), { none: 'Pas de fumée', blue: 'Fumée bleue', grey: 'Fumée grise', white: 'Fumée blanche' }[smoke]);
+
+    // Le feu
+    set(field('logs'), `(${s.logs})`);
+    set(field('lidBtn'), s.lid ? 'Fermer le couvercle' : 'Ouvrir le couvercle');
+    field('lidBtn').setAttribute('aria-pressed', String(s.lid));
+    if (document.activeElement !== vent) vent.value = String(Math.round(s.vent * 100));
+    set(field('vent'), `${Math.round(s.vent * 100)} %`);
+
+    if (!force && (uiTimer -= 1) > 0) return;
+    uiTimer = 6;
+
+    // La grille
+    const n = slotCount(s);
+    const used = s.slots.filter(Boolean).length;
+    set(field('gridCount'), `${used} / ${n}`);
+    set(field('gridHint'), s.lid ? 'Couvercle ouvert : clique une pièce du frigo pour la poser. La chaleur s’échappe !' : 'Ouvre le couvercle pour poser ou sortir une pièce.');
+    field('gridHint').classList.toggle('is-warn', s.lid);
+    const see = s.lid || s.upg.probe > 0;
+    const inFridge = PRODUCT_IDS.filter((id) => s.fridge[id] > 0);
+    rebuild('chips', inFridge.join(','), $('[data-chips]'), () => inFridge.length
+      ? inFridge.map((id) => `<button type="button" class="gp-chip" data-act="load" data-arg="${id}">
+          <span>${PRODUCTS[id].short}</span><span class="gp-chip-cost" data-s="n"></span></button>`).join('')
+      : '<p class="gp-empty">Frigo vide. <button type="button" class="btn-link" data-act="open" data-arg="shop">Acheter de la viande →</button></p>');
+    $('[data-chips]').querySelectorAll<HTMLButtonElement>('[data-act="load"]').forEach((b) => {
+      b.disabled = !s.lid || used >= n;
+      set(b.querySelector('[data-s="n"]'), `×${s.fridge[b.dataset.arg as ProductId]}`);
+    });
+
+    const slotsEl = $('[data-slots]');
+    rebuild('slots', s.slots.map((m) => m?.uid ?? 0).join(',') + `|${n}`, slotsEl, () => s.slots.slice(0, n).map((m, i) => m ? `
+      <li class="gp-slot" data-slot="${i}">
+        <div class="gp-slot-head"><strong>${PRODUCTS[m.product].name}</strong><span class="gp-status" data-s="status"></span></div>
+        <div class="gp-bar"><span data-s="bar"></span><i data-s="target"></i></div>
+        <div class="gp-slot-foot"><span data-s="temp"></span><span data-s="q"></span>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="pull" data-arg="${i}">Sortir</button></div>
+      </li>` : `<li class="gp-slot gp-slot--empty">Emplacement ${i + 1} · vide</li>`).join(''));
+    s.slots.forEach((m, i) => {
+      if (!m) return;
+      const li = slotsEl.querySelector(`[data-slot="${i}"]`);
+      if (!li) return;
+      const p = PRODUCTS[m.product];
+      const st = statusOf(m);
+      (li as HTMLElement).dataset.status = see ? st : 'hidden';
+      set(li.querySelector('[data-s="status"]'), see ? STATUS[st] : 'Couvercle fermé');
+      set(li.querySelector('[data-s="temp"]'), see ? `${Math.round(m.temp)}°C / ${p.target}°C à cœur` : `?? °C / ${p.target}°C à cœur`);
+      set(li.querySelector('[data-s="q"]'), see ? '★'.repeat(stars(qualityOf(m))) : '');
+      const bar = li.querySelector<HTMLElement>('[data-s="bar"]')!;
+      bar.style.width = see ? `${Math.min(100, (m.temp / (p.target + 15)) * 100)}%` : '0%';
+      li.querySelector<HTMLElement>('[data-s="target"]')!.style.left = `${(p.target / (p.target + 15)) * 100}%`;
+      li.querySelector<HTMLButtonElement>('[data-act="pull"]')!.disabled = !s.lid;
+    });
+
+    // Le stand
+    const custEl = $('[data-customers]');
+    set(field('custCount'), s.customers.length ? `${s.customers.length} en attente` : '');
+    rebuild('customers', s.customers.map((c) => c.id).join(',') || (isOpen(s) ? 'empty-open' : 'empty-closed'), custEl, () => s.customers.length
+      ? s.customers.map((c) => `
+        <li class="gp-cust" data-cust="${c.id}">
+          <span class="gp-cust-name">${PRODUCTS[c.product].name}</span>
+          <span class="gp-patience"><span data-s="patience"></span></span>
+          <button type="button" class="btn btn-primary btn-sm" data-act="serve" data-arg="${c.id}">Servir</button>
+        </li>`).join('')
+      : `<li class="gp-empty">${isOpen(s) ? 'Personne pour l’instant.' : 'Le stand ouvre de 11 h à 22 h. Profites-en pour lancer les grosses pièces.'}</li>`);
+    for (const c of s.customers) {
+      const li = custEl.querySelector(`[data-cust="${c.id}"]`);
+      if (!li) continue;
+      const bar = li.querySelector<HTMLElement>('[data-s="patience"]')!;
+      bar.style.width = `${(c.patience / c.max) * 100}%`;
+      bar.classList.toggle('is-low', c.patience / c.max < 0.3);
+      li.querySelector<HTMLButtonElement>('[data-act="serve"]')!.disabled = !canServe(s, c);
+    }
+    const counts = PRODUCT_IDS.map((id) => {
+      const items = s.stock.filter((x) => x.product === id);
+      if (!items.length) return '';
+      const best = Math.max(...items.map((x) => x.quality));
+      return `${PRODUCTS[id].short} ×${items.length} ${'★'.repeat(stars(best))}`;
+    }).filter(Boolean);
+    set(field('stock'), counts.length ? counts.join(' · ') : 'Rien au chaud pour l’instant.');
+
+    renderMenus();
+    set(field('coach'), coach());
+    set(field('treeCount'), `${Object.values(s.upg).filter(Boolean).length}/${UPGRADES.length}`);
+  }
+
+  /* ---------- Menus : achats et arbre de compétences ---------- */
+
+  function renderMenus() {
+    root.querySelectorAll('[data-f="dlgMoney"]').forEach((el) => set(el, euro(s.money)));
+    const shop = $('[data-shop]');
+    if (shop.closest('dialog')!.open) {
+      rebuild('shop', 'static', shop, () => `
+        <h3>Bois de chêne <small>stock : <span data-s="logs"></span> bûches</small></h3>
+        <ul class="gd-list">${LOG_PACKS.map((p, i) => `
+          <li><div><strong>${p.qty} bûches</strong><span>${(p.cost / p.qty).toFixed(2).replace('.', ',')} € la bûche</span></div>
+          <button type="button" class="btn btn-primary btn-sm" data-act="buy-logs" data-arg="${i}" data-cost="${p.cost}">Acheter · ${p.cost} €</button></li>`).join('')}
+        </ul>
+        <h3>Viande crue <small>elle part au frigo, tu la poses ensuite sur la grille</small></h3>
+        <ul class="gd-list">${PRODUCT_IDS.map((id) => {
+          const p = PRODUCTS[id];
+          return `<li><div><strong>${p.name}</strong><span>À cœur ${p.target} °C${p.stall ? ' · plateau vers 65 °C' : ''} · se vend jusqu’à ~${Math.round(p.price * 1.2)} €</span></div>
+            <span class="gd-stock">×<span data-s="fridge-${id}"></span></span>
+            <button type="button" class="btn btn-primary btn-sm" data-act="buy-meat" data-arg="${id}" data-cost="${p.cost}">+1 · ${p.cost} €</button></li>`;
+        }).join('')}</ul>`);
+      set(shop.querySelector('[data-s="logs"]'), String(s.logs));
+      for (const id of PRODUCT_IDS) set(shop.querySelector(`[data-s="fridge-${id}"]`), String(s.fridge[id]));
+      shop.querySelectorAll<HTMLButtonElement>('[data-cost]').forEach((b) => { b.disabled = s.money < Number(b.dataset.cost); });
+    }
+    const tree = $('[data-tree]');
+    if (tree.closest('dialog')!.open) {
+      rebuild('tree', UPGRADES.map((u) => nodeState(s, u)).join(','), tree, () => BRANCHES.map((b) => `
+        <section class="tree-branch">
+          <header><h3>${b.name}</h3><p>${b.desc}</p></header>
+          <ol>${UPGRADES.filter((u) => u.branch === b.id).sort((x, y) => x.tier - y.tier).map((u) => {
+            const st = nodeState(s, u);
+            const req = u.requires ? UPGRADES.find((x) => x.id === u.requires)!.name : '';
+            return `<li class="tree-node" data-state="${st}">
+              <span class="tree-tier" aria-hidden="true">${st === 'owned' ? '✓' : st === 'locked' ? '🔒' : u.tier}</span>
+              <div class="tree-body"><strong>${u.name}</strong><p>${u.desc}</p>
+              ${st === 'owned' ? '<span class="tree-state">Débloqué</span>'
+                : st === 'locked' ? `<span class="tree-state">Nécessite « ${req} »</span>`
+                : `<button type="button" class="btn btn-primary btn-sm" data-act="upgrade" data-arg="${u.id}" data-cost="${u.cost}">Débloquer · ${u.cost} €</button>`}
+              </div></li>`;
+          }).join('')}</ol>
+        </section>`).join(''));
+      tree.querySelectorAll<HTMLButtonElement>('[data-cost]').forEach((b) => { b.disabled = s.money < Number(b.dataset.cost); });
+    }
+  }
+
+  /** Le conseil du moment, pour savoir quoi faire ensuite. */
+  function coach(): string {
+    const ready = s.slots.find((m) => m && statusOf(m) === 'ready');
+    const servable = s.customers.find((c) => canServe(s, c));
+    const hasFridge = PRODUCT_IDS.some((id) => s.fridge[id] > 0);
+    const freeSlot = s.slots.some((m, i) => !m && i < slotCount(s));
+    if (s.fuel <= 0 && s.logs > 0) return 'Allume le feu : « Remettre une bûche ».';
+    if (s.fuel <= 0) return 'Plus de bois : « Acheter » → bûches de chêne.';
+    if (ready && (s.upg.probe || s.lid)) return `${PRODUCTS[ready.product].short} est à point : ouvre le couvercle et clique « Sortir ».`;
+    if (servable) return `Un client veut ${PRODUCTS[servable.product].short.toLowerCase()} et tu en as : clique « Servir ».`;
+    if (s.smokeQ >= 0 && s.smokeQ <= 0.35 && !s.lid) return 'Fumée blanche : ouvre un peu plus le clapet d’air.';
+    if (s.temp > 150 && !s.lid) return 'Trop chaud : ferme un peu le clapet d’air.';
+    if (s.lid && !(freeSlot && hasFridge)) return 'Referme le couvercle, la chaleur s’échappe.';
+    if (s.temp < ZONE.min - 5 && !s.lid) return s.fuel < 25 ? 'Le feu faiblit : remets une bûche.' : 'Ça chauffe… attends d’atteindre 107 °C.';
+    if (s.fuel < 20 && s.logs > 0) return 'Le feu faiblit : remets une bûche.';
+    if (s.logs < 3) return 'Bois presque épuisé : « Acheter » → bûches.';
+    if (freeSlot && hasFridge) return s.lid ? 'Clique une pièce du frigo pour la poser sur la grille.' : 'Place libre sur la grille : ouvre le couvercle et pose une pièce.';
+    if (freeSlot && !hasFridge) return 'Frigo vide : « Acheter » → viande crue.';
+    if (!s.upg.probe && s.money >= 60) return 'Astuce : les sondes (Améliorations) montrent la cuisson sans ouvrir.';
+    return 'Tout roule : surveille la température et la fumée.';
+  }
+  let uiTimer = 0;
+
+  /* ---------- Messages ---------- */
+
+  const toasts = $('[data-toasts]');
+  function flushMessages() {
+    for (const m of s.messages.splice(0)) {
+      const el = document.createElement('p');
+      el.className = `gt gt--${m.tone}`;
+      el.textContent = m.text;
+      toasts.prepend(el);
+      while (toasts.children.length > 4) toasts.lastElementChild!.remove();
+      setTimeout(() => el.classList.add('is-out'), 3800);
+      setTimeout(() => el.remove(), 4300);
+    }
+  }
+
+  function gameOver() {
+    let best = 0;
+    try { best = Number(localStorage.getItem(BEST_KEY) ?? 0); } catch { /* stockage indisponible */ }
+    if (s.totalEarned > best) { best = s.totalEarned; try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* idem */ } }
+    set(field('overStats'), `${dayOf(s)} jour(s) tenus, ${s.served} clients servis, ${s.totalEarned} € encaissés. Record : ${best} €.`);
+    $('[data-over]').hidden = false;
+    setSpeed(0);
+  }
+
+  /* ---------- Boucle ---------- */
+
+  let prev = performance.now();
+  function frame(now: number) {
+    const dt = Math.min(0.1, (now - prev) / 1000);
+    prev = now;
+    if (speed > 0) {
+      // 1 s réelle = 5 min de jeu en ×1 ; sous-pas pour garder une simulation stable.
+      let dh = (dt * 5 * speed) / 60;
+      while (dh > 0) { const d = Math.min(dh, 0.02); step(s, d); dh -= d; }
+      if (s.over && $('[data-over]').hidden) gameOver();
+    }
+    flushMessages();
+    refresh();
+    scene.update(s, dt, now / 1000);
+    requestAnimationFrame(frame);
+  }
+  refresh(true);
+  requestAnimationFrame(frame);
+}

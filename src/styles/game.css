@@ -108,11 +108,11 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .gp-chip {
   display: inline-flex; gap: 6px; align-items: baseline; padding: 6px 10px;
-  background: transparent; color: var(--ink); border: 1px solid var(--line); cursor: pointer;
+  background: transparent; color: var(--ink); border: 1px solid var(--accent); cursor: pointer;
   font-family: var(--font-label); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em;
 }
-.gp-chip:hover:not(:disabled) { border-color: var(--accent); }
-.gp-chip:disabled { opacity: .4; cursor: not-allowed; }
+.gp-chip:hover:not(:disabled) { background: rgba(255, 106, 0, .12); }
+.gp-chip:disabled { opacity: .4; cursor: not-allowed; border-color: var(--line); }
 .gp-chip-cost { color: var(--accent); }
 
 .gp-slots, .gp-custs, .gp-shop { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -800,3 +800,10 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .fair-secret[hidden] { display: none; }
 .fair-secret span { display: block; margin-bottom: 4px; font-family: var(--font-label); font-style: normal; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: #8a3a1a; }
 @keyframes secret-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* Téléphone : pas de texte d'explication dans les tiroirs Grille et Stand, pour garder la vue sur le décor
+   (l'aide et le bandeau « À faire » expliquent déjà quoi faire) */
+@media (max-width: 860px) {
+  .gp-sheet .gp-hint,
+  .gp-sheet .gp-custs .gp-empty { display: none; }
+}

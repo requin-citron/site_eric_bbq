@@ -356,8 +356,10 @@ function start(root: HTMLElement) {
       ? inFridge.map((id) => `<button type="button" class="gp-chip" data-act="load" data-arg="${id}">
           <span>${PRODUCTS[id].short}</span><span class="gp-chip-cost" data-s="n"></span></button>`).join('')
       : '<p class="gp-empty">Frigo vide. <button type="button" class="btn-link" data-act="open" data-arg="shop">Acheter de la viande →</button></p>');
+    const chipLock = !s.lid ? 'Ouvre le couvercle pour poser' : used >= n ? 'Grille pleine' : '';
     $('[data-chips]').querySelectorAll<HTMLButtonElement>('[data-act="load"]').forEach((b) => {
-      b.disabled = !s.lid || used >= n;
+      b.disabled = !!chipLock;
+      b.title = chipLock || `Poser ${PRODUCTS[b.dataset.arg as ProductId].name.toLowerCase()} sur la grille`;
       set(b.querySelector('[data-s="n"]'), `×${s.fridge[b.dataset.arg as ProductId]}`);
     });
 

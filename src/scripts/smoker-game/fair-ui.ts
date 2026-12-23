@@ -38,6 +38,9 @@ export function setupFair(host: FairHost) {
   let last = 0;
 
   const fair = () => host.scene.fair!;
+  let visitNet = 0; // gains − mises depuis l'arrivée au stand (pour la réplique de départ)
+  /** Le forain parle (l'ambiance joue la réplique). Plusieurs choix : une au hasard. */
+  const say = (...lines: string[]) => host.root.dispatchEvent(new CustomEvent('game:fair-voice', { detail: lines[Math.floor(Math.random() * lines.length)] }));
   const money = () => { $('[data-fair-money]').textContent = `${Math.floor(host.state().money)} €`; };
   const knocked = () => fair().standing.filter((st) => !st).length;
 
@@ -56,6 +59,9 @@ export function setupFair(host: FairHost) {
       host.root.classList.add('is-fair');
       box.hidden = false;
       showBet();
+      visitNet = 0;
+      // Accueil : « Salut mon copain » la première fois, ensuite il te reconnaît
+      setTimeout(() => (host.state().fair.played ? say('toi', 'salut', 'tout-le-monde-gagne') : say('salut')), 400);
       last = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(loop);
@@ -64,6 +70,7 @@ export function setupFair(host: FairHost) {
 
   function hide() {
     if (!open || playing) return;
+    say(visitNet > 0 ? 'mes-sous' : 'tu-reviens-pas');
     teleport(() => {
       open = false;
       cancelAnimationFrame(raf);
@@ -97,7 +104,10 @@ export function setupFair(host: FairHost) {
     const s = host.state();
     if (!Number.isFinite(b)) b = Math.floor(s.money); // « Tout miser » : calculé au moment du clic
     if (!fairBet(s, b)) return;
+    const allIn = b >= Math.floor(s.money) - 1;
     bet = b; lastBet = b; balls = BALLS; playing = true; settled = false;
+    if (b >= 500 || (allIn && b >= 100)) say('tirelire');
+    else if (Math.random() < 0.5) say('tout-le-monde-gagne');
     fair().reset();
     betPanel.hidden = true; result.hidden = true; hud.hidden = false;
     $('[data-fair-bet-label]').textContent = `Mise : ${b} €`;
@@ -137,6 +147,8 @@ export function setupFair(host: FairHost) {
     const mult = payout(k);
     const gain = fairSettle(s, bet, k, mult);
     fair().sfx(mult > 1 ? 'win' : mult > 0 ? 'clang' : 'lose');
+    visitNet += gain - bet;
+    setTimeout(() => (mult > 1 ? say('peluche') : mult > 0 ? say('cest-tout') : say('truquees', 'repete')), 700);
     playing = false;
     setTimeout(() => {
       hud.hidden = true; result.hidden = false;

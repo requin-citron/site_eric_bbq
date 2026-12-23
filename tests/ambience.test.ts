@@ -36,7 +36,8 @@ describe('ambiance sonore', () => {
   it('dojo, chamboule-tout, bombe ou son coupé : aucune ambiance de la place', () => {
     const cases = ['dojo', 'fair', 'nuke'].map((mode) => ambienceTargets({ ...base, mode, sizzle: true }));
     for (const t of [...cases, ambienceTargets({ ...base, muted: true, sizzle: true })]) {
-      expect(Object.values(t.beds).every((v) => v === 0)).toBe(true);
+      const { dojo: _dojo, chamboule: _cb, ...place } = t.beds; // (dojo et chamboule-tout ont leur propre fond, testé plus bas)
+      expect(Object.values(place).every((v) => v === 0)).toBe(true);
       expect(t.sizzle).toBe(0);
       expect(t.announcer).toBe(false);
     }
@@ -75,5 +76,22 @@ describe('musiques de combat', () => {
   it('pas de musique de combat hors combat ou son coupé', () => {
     expect(ambienceTargets(base).beds.combat).toBe(0);
     expect(ambienceTargets({ ...base, mode: 'brawl', fight: 'boss', muted: true }).beds.boss).toBe(0);
+  });
+});
+
+describe('dojo', () => {
+  it('musique de fond au dojo, coupée pendant un cours (sa musique rythmée) et ailleurs', () => {
+    expect(ambienceTargets({ ...base, mode: 'dojo' }).beds.dojo).toBeGreaterThan(0);
+    expect(ambienceTargets({ ...base, mode: 'dojo', lesson: true }).beds.dojo).toBe(0);
+    expect(ambienceTargets(base).beds.dojo).toBe(0);
+    expect(ambienceTargets({ ...base, mode: 'dojo', muted: true }).beds.dojo).toBe(0);
+  });
+});
+
+describe('chamboule-tout', () => {
+  it('son propre fond au stand, rien sur la place, rien si le son est coupé', () => {
+    expect(ambienceTargets({ ...base, mode: 'fair' }).beds.chamboule).toBeGreaterThan(0);
+    expect(ambienceTargets(base).beds.chamboule).toBe(0);
+    expect(ambienceTargets({ ...base, mode: 'fair', muted: true }).beds.chamboule).toBe(0);
   });
 });

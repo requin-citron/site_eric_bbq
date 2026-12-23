@@ -5,7 +5,7 @@
 import { getVolume, onVolume } from './volume';
 
 export type UiSound = 'tap' | 'open' | 'close' | 'toggle-on' | 'toggle-off' | 'buy';
-export type BedId = 'foule' | 'fete' | 'calme' | 'rabatteur' | 'combat' | 'boss';
+export type BedId = 'foule' | 'fete' | 'calme' | 'rabatteur' | 'combat' | 'boss' | 'dojo' | 'chamboule';
 export interface AmbienceInput {
   open: boolean;      // stand ouvert : la fête bat son plein, le manège tourne
   mode: string;       // 'square' (place), 'dojo', 'brawl', 'fair', 'nuke'
@@ -15,6 +15,7 @@ export interface AmbienceInput {
   rabatteur?: boolean; // récompense de série : le rabatteur harangue la foule en continu
   background?: boolean; // bruits de fond activés (Réglages) ; absent = oui
   fight?: 'fight' | 'boss' | null; // combat en cours : musique de fond (U.R.S.S.A.F. ou autres combats)
+  lesson?: boolean; // cours du dojo en cours (il a sa propre musique rythmée)
 }
 
 /** Volume visé de chaque couche, selon la situation (fonction pure, testée). */
@@ -35,6 +36,10 @@ export function ambienceTargets(i: AmbienceInput) {
       // Musique de bagarre : au niveau du fond sonore, pour s'y mêler (les bruitages des cercles passent par-dessus)
       combat: i.fight === 'fight' && !i.muted ? FIGHT_LEVEL : 0,
       boss: i.fight === 'boss' && !i.muted ? FIGHT_LEVEL : 0,
+      // Dojo : musique de fond (menu des cours, résultats), coupée pendant un cours pour ne pas brouiller le rythme
+      dojo: i.mode === 'dojo' && !i.lesson && !i.muted ? DOJO_LEVEL : 0,
+      // Chamboule-tout : son propre fond, au même niveau (le forain parle par-dessus)
+      chamboule: i.mode === 'fair' && !i.muted ? DOJO_LEVEL : 0,
     } as Record<BedId, number>,
     sizzle: i.sizzle && i.mode === 'square' && !i.muted ? 0.55 : 0,
     // Le forain n'annonce que pendant que le manège tourne, sur la place, jeu en marche
@@ -55,6 +60,8 @@ const FILES = {
   rabatteur: 'rabatteur.mp3',
   combat: 'combat.mp3',
   boss: 'boss-urssaf.mp3',
+  dojo: 'dojo-fond.mp3',
+  chamboule: 'chamboule-fond.mp3',
   vs: 'vs.mp3',
   // Interface : sons Kenney « Interface Sounds » (CC0), voir public/sounds/ui/LICENSE-kenney.txt
   uiClic1: 'ui/clic-1.wav',
@@ -68,6 +75,11 @@ const FILES = {
 type FileId = keyof typeof FILES;
 /** Niveau des musiques de combat (≈ celui de la foule, pour qu'elles se fondent dans le fond). */
 export const FIGHT_LEVEL = 0.55;
+/** Niveau de la musique de fond du dojo. */
+export const DOJO_LEVEL = 0.45;
+/** Répliques du forain du chamboule-tout (enregistrées au mégaphone). */
+export const FAIR_LINES = ['salut', 'toi', 'tout-le-monde-gagne', 'tirelire', 'peluche', 'cest-tout', 'truquees', 'repete', 'mes-sous', 'tu-reviens-pas'] as const;
+export type FairLine = (typeof FAIR_LINES)[number];
 const VOICES: FileId[] = ['forain1', 'forain2', 'forain3'];
 const BASE = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}sounds/`;
 
@@ -106,6 +118,32 @@ export class Ambience {
     void ctx.resume();
     document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else void ctx.resume(); });
     for (const id of Object.keys(FILES) as FileId[]) void this.load(id);
+    for (const line of FAIR_LINES) void this.loadFair(line);
+  }
+
+  private fairBuffers = new Map<FairLine, AudioBuffer>();
+  private fairSrc: AudioBufferSourceNode | null = null;
+
+  private async loadFair(line: FairLine) {
+    try {
+      const res = await fetch(`${BASE}forain-cb/${line}.mp3`);
+      this.fairBuffers.set(line, await this.ctx!.decodeAudioData(await res.arrayBuffer()));
+    } catch { /* réplique manquante : le forain se tait */ }
+  }
+
+  /** Le forain du chamboule-tout lance une réplique (la précédente est coupée s'il parlait encore). */
+  fairVoice(line: FairLine, muted: boolean) {
+    const ctx = this.ctx;
+    const buf = this.fairBuffers.get(line);
+    if (!ctx || !buf || ctx.state !== 'running' || muted) return;
+    try { this.fairSrc?.stop(); } catch { /* déjà fini */ }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = 0.75;
+    src.connect(g).connect(this.master);
+    src.start();
+    this.fairSrc = src;
   }
 
   private async load(id: FileId) {
@@ -113,7 +151,7 @@ export class Ambience {
       const res = await fetch(BASE + FILES[id]);
       const buf = await this.ctx!.decodeAudioData(await res.arrayBuffer());
       this.buffers[id] = buf;
-      if (id === 'foule' || id === 'fete' || id === 'calme' || id === 'rabatteur' || id === 'sizzle') this.loop(id, buf);
+      if (id === 'foule' || id === 'fete' || id === 'calme' || id === 'rabatteur' || id === 'dojo' || id === 'chamboule' || id === 'sizzle') this.loop(id, buf);
       if (id === 'combat' || id === 'boss') this.loop(id, buf, true);
     } catch { /* son manquant ou navigateur sans décodeur : le jeu reste muet, sans erreur */ }
   }
@@ -250,7 +288,7 @@ export class Ambience {
     for (const [id, g] of this.layers) {
       let v = id === 'sizzle' ? t.sizzle : t.beds[id];
       if ((id === 'foule' || id === 'fete' || id === 'calme') && this.voicePlaying) v *= 0.7; // la foule baisse un peu quand le forain parle
-      g.gain.setTargetAtTime(v, now, id === 'combat' || id === 'boss' ? 0.5 : input.muted || input.mode !== 'square' ? 0.08 : id === 'sizzle' ? 0.12 : 0.8);
+      g.gain.setTargetAtTime(v, now, id === 'combat' || id === 'boss' || id === 'dojo' || id === 'chamboule' ? 0.5 : input.muted || input.mode !== 'square' ? 0.08 : id === 'sizzle' ? 0.12 : 0.8);
     }
     // Son coupé : le forain se tait aussi, tout de suite
     this.voiceGain.gain.setTargetAtTime(input.muted || input.mode !== 'square' ? 0 : 0.5, now, 0.05);

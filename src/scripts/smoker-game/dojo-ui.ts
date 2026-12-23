@@ -628,6 +628,8 @@ export function setupDojo(host: DojoHost) {
     isMuted: () => audio.muted,
     /** Musique de fond du combat en cours : celle du boss final (U.R.S.S.A.F.), celle des autres combats, ou rien. */
     // (pas pendant l'écran VS, qui a sa propre petite musique)
+    /** Un cours est en train de se jouer (sa musique rythmée tourne) : la musique de fond du dojo se tait. */
+    inLesson: () => !!live && !live.fight,
     fightTrack: (): 'boss' | 'fight' | null => (live?.fight && !vsOn ? (live.fight.boss === 10 ? 'boss' : 'fight') : null),
     setMuted: (m: boolean) => { audio.setMuted(m); syncMute(); },
     /** Affronter le voleur en cours avec la discipline choisie. */

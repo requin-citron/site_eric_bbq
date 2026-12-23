@@ -9,7 +9,7 @@ import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
 import { setupTutorial } from './tutorial';
 import { setupFair } from './fair-ui';
-import { Ambience } from './ambience';
+import { Ambience, type FairLine } from './ambience';
 import { getBackground, getVolume, setBackground, setVolume } from './volume';
 import { BOSSES, BOSS_POWER_BONUS, COMBAT, INSTA, buyInsta, callThief, canCallThief, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { DEFAULT_KEY, SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
@@ -779,6 +779,8 @@ function start(root: HTMLElement) {
   }, true);
   // Écran VS (combat ou cours) : sa petite musique de présentation
   root.addEventListener('game:vs', () => ambience.vs(dojo.isMuted()));
+  // Chamboule-tout : les répliques du forain
+  root.addEventListener('game:fair-voice', (e) => ambience.fairVoice((e as CustomEvent<FairLine>).detail, dojo.isMuted()));
   // Fermeture d'un menu au clavier (Échap) : même son que le bouton ✕ (le doublon est filtré)
   root.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', () => ambience.ui('close', dojo.isMuted())));
   document.addEventListener('change', (e) => {
@@ -821,7 +823,7 @@ function start(root: HTMLElement) {
     ambience.update(dt, {
       open: isOpen(s), mode: scene.mode, paused: speed === 0, muted: dojo.isMuted(),
       sizzle: s.lid && s.slots.some(Boolean),
-      rabatteur: s.rabatteur, background: getBackground(), fight: dojo.fightTrack(),
+      rabatteur: s.rabatteur, background: getBackground(), fight: dojo.fightTrack(), lesson: dojo.inLesson(),
     });
     requestAnimationFrame(frame);
   }

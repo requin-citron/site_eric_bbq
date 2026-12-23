@@ -217,7 +217,14 @@ export const clockLabel = (s: State) => {
 /** Part de la note qui dépend de la fumée prise (moyenne, tant que le cœur est sous 60 °C). */
 export const SMOKE_WEIGHT = 0.6;
 
-/** Fumée moyenne prise par la pièce (0–1), ou -1 si elle n'en a pas encore pris. */
+/** Une pièce qui n'a pris (presque) aucune fumée plafonne à 1 étoile. */
+export const NO_SMOKE = { below: 0.05, cap: 0.5 };
+
+/** La viande ne prend la fumée que tant que son cœur est sous cette température. */
+export const SMOKE_UNTIL = 60;
+
+/** Fumée moyenne prise par la pièce (0–1), ou -1 si elle n'en a pas encore pris.
+ *  Le temps passé couvercle ouvert (feu allumé) compte comme zéro fumée. */
 export function smokeOf(m: Meat): number {
   return m.smokeW > 0 ? m.smoke / m.smokeW : -1;
 }
@@ -235,7 +242,13 @@ export function qualityOf(m: Meat): number {
     : over <= OVERCOOK.graceUntil ? 1 : 1 - 0.5 * (over - OVERCOOK.graceUntil) / (1 - OVERCOOK.graceUntil);
   const smoke = m.smokeW > 0 ? m.smoke / m.smokeW : 0;
   if (isBurnt(m)) return 0; // brûlée
-  return clamp(done * (1 - SMOKE_WEIGHT + SMOKE_WEIGHT * smoke) * (1 - 0.6 * m.burn));
+  const q = clamp(done * (1 - SMOKE_WEIGHT + SMOKE_WEIGHT * smoke) * (1 - 0.6 * m.burn));
+  return tookNoSmoke(m) ? Math.min(q, NO_SMOKE.cap) : q;
+}
+
+/** Aucune fumée prise (cuite couvercle ouvert, ou fumée toute blanche) : 1 étoile au mieux. */
+export function tookNoSmoke(m: Meat): boolean {
+  return smokeOf(m) < NO_SMOKE.below;
 }
 
 export type MeatStatus = 'raw' | 'cooking' | 'stall' | 'ready' | 'dry' | 'burnt';
@@ -730,7 +743,8 @@ export function step(s: State, dh: number) {
     const p = PRODUCTS[m.product];
     const k = p.k * (p.stall && m.temp >= 63 && m.temp <= 74 ? 0.3 : 1) * cookSpeed(s.temp);
     m.temp += (s.temp - m.temp) * (1 - Math.exp(-k * dh));
-    if (m.temp < 60 && s.smokeQ >= 0 && !s.lid) { m.smoke += s.smokeQ * dh; m.smokeW += dh; }
+    // Fenêtre de fumée : cœur sous 60 °C, feu allumé. Couvercle ouvert, la fumée s'échappe : zéro pour ce moment-là.
+    if (m.temp < SMOKE_UNTIL && s.smokeQ >= 0) { m.smoke += s.lid ? 0 : s.smokeQ * dh; m.smokeW += dh; }
     m.burn = Math.min(1, m.burn + burnRate(s.temp) * dh);
     if (m.temp >= p.target) m.over = Math.min(1, (m.over ?? 0) + (OVERCOOK.barRate / (1 - p.mark)) * dh);
     m.hours += dh;

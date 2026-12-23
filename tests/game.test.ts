@@ -196,6 +196,22 @@ describe('la viande', () => {
     expect(G.statusOf(meat('ribs', 2, 1, 1))).toBe('burnt');
   });
 
+  it('sans fumée (cuite couvercle ouvert), elle plafonne à 1 étoile', () => {
+    const cook = (lid: boolean) => {
+      const s = G.createState();
+      s.slots[0] = { ...meat('saucisses', 0), temp: 5, smoke: 0, smokeW: 0, hours: 0 };
+      s.lid = lid;
+      while (G.statusOf(s.slots[0]!) !== 'ready') { s.temp = 125; s.fuel = 40; s.vent = 0.6; G.step(s, 0.02); }
+      return s.slots[0]!;
+    };
+    const open = cook(true);
+    expect(G.tookNoSmoke(open)).toBe(true);
+    expect(G.stars(G.qualityOf(open))).toBe(1);
+    expect(G.stars(G.qualityOf(cook(false)))).toBe(3);
+    // couvercle ouvert la moitié du temps : la moitié de la fumée
+    expect(G.qualityOf({ ...meat('ribs', 2), smoke: 0.5, smokeW: 1 })).toBeCloseTo(0.7, 5);
+  });
+
   describe('hors de la zone low & slow', () => {
     /** Heures pour que des ribs soient à point, chambre maintenue à `chamber` °C. */
     const hoursToReady = (chamber: number) => {

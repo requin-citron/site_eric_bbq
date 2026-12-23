@@ -1,7 +1,7 @@
 // Low & Slow Tycoon : boucle de jeu et interface HTML.
 import {
   BRANCHES, BURN, cookFill, LOG_PACKS, PRODUCTS, PRODUCT_IDS, UPGRADES, ZONE,
-  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, isSellable, smokeColor, smokeOf, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
+  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, isSellable, SMOKE_UNTIL, smokeColor, smokeOf, tookNoSmoke, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
   qualityOf, serve, setVent, slotCount, stars, statusOf, step, toggleLid,
   type MeatStatus, type ProductId, type State, type UpgradeId,
 } from './game';
@@ -369,10 +369,14 @@ function start(root: HTMLElement) {
       // Pastille de fumée : ce que la pièce a pris (la fumée compte pour 60 % de la note)
       const ms = li.querySelector<HTMLElement>('[data-s="msmoke"]')!;
       const sq = smokeOf(m);
-      const sc = !see || sq < 0 ? 'none' : sq >= 0.8 ? 'blue' : sq > 0.35 ? 'grey' : 'white';
+      const locked = m.temp >= SMOKE_UNTIL;
+      const none = tookNoSmoke(m) && (locked || isSellable(m));
+      const sc = !see || (sq < 0 && !none) ? 'none' : none ? 'white' : sq >= 0.8 ? 'blue' : sq > 0.35 ? 'grey' : 'white';
       ms.dataset.smoke = sc;
-      set(ms, sc === 'none' ? '' : `Qualité fumée ${Math.round(sq * 100)} %`);
-      ms.title = sc === 'none' ? '' : `Fumée prise : ${SMOKE_TAG[sc]}${m.temp >= 60 ? ' (cœur à plus de 60 °C : elle n’en prend plus)' : ''}`;
+      ms.dataset.live = !locked && !s.lid && s.smokeQ >= 0 ? '1' : '0';
+      set(ms, sc === 'none' ? '' : none ? 'Aucune fumée · 1★ max' : `Qualité fumée ${Math.round(sq * 100)} %`);
+      ms.title = sc === 'none' ? '' : none ? 'Cuite sans fumée (couvercle ouvert ?) : 1 étoile au mieux.'
+        : `Fumée prise : ${SMOKE_TAG[sc]}${locked ? '. Cœur au-dessus de 60 °C : elle n’en prend plus, c’est figé.' : '. Elle prend la fumée jusqu’à 60 °C à cœur.'}`;
       const bar = li.querySelector<HTMLElement>('[data-s="bar"]')!;
       // Jusqu'au repère : la cuisson. Après le repère : la surcuisson, qui file vers le rouge (au bout : poubelle).
       // Le dégradé (bleu → orange au repère → rouge) couvre toute la barre ; on n'en dévoile que la partie cuite.

@@ -129,6 +129,12 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gp-msmoke[data-smoke="grey"] { color: #a8a39c; }
 .gp-msmoke[data-smoke="white"] { color: #ff8a6a; }
 .gp-msmoke[data-smoke="white"]::before { background: #f2efe9; box-shadow: 0 0 0 2px #ff8a6a55; }
+/* Elle prend la fumée en ce moment : la pastille pulse. Au-dessus de 60 °C à cœur, c'est figé : elle s'arrête. */
+.gp-msmoke[data-live="1"]::before { animation: msmoke-pulse 1.4s ease-in-out infinite; }
+.gp-msmoke[data-live="1"] { animation: msmoke-text 1.4s ease-in-out infinite; }
+@keyframes msmoke-text { 50% { opacity: .5; } }
+@keyframes msmoke-pulse { 50% { transform: scale(1.6); opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .gp-msmoke[data-live="1"], .gp-msmoke[data-live="1"]::before { animation: none; } }
 .gp-slot-foot { margin-top: 6px; font-size: .8rem; color: var(--muted); }
 .gp-slot-foot [data-s="q"] { color: var(--accent); margin-left: auto; }
 .gp-status { font-family: var(--font-label); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }

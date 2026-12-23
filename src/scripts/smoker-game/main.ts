@@ -1,6 +1,6 @@
 // Low & Slow Tycoon : boucle de jeu et interface HTML.
 import {
-  BRANCHES, LOG_PACKS, PRODUCTS, PRODUCT_IDS, UPGRADES, ZONE,
+  BRANCHES, BURN, cookFill, LOG_PACKS, PRODUCTS, PRODUCT_IDS, UPGRADES, ZONE,
   addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
   qualityOf, serve, setVent, slotCount, stars, statusOf, step, toggleLid,
   type MeatStatus, type ProductId, type State, type UpgradeId,
@@ -296,7 +296,7 @@ function start(root: HTMLElement) {
   };
   const set = (el: Element | null, text: string) => { if (el && el.textContent !== text) el.textContent = text; };
   const euro = (n: number) => `${Math.floor(n)} €`;
-  const STATUS: Record<MeatStatus, string> = { raw: 'Cru', cooking: 'Cuisson', stall: 'Plateau (stall)', ready: 'À point !', dry: 'Trop cuit' };
+  const STATUS: Record<MeatStatus, string> = { raw: 'Cru', cooking: 'Cuisson', stall: 'Plateau (stall)', ready: 'À point !', dry: 'Trop cuit', burnt: 'Brûlé !' };
 
   function refresh(force = false) {
     if (force) uiTimer = 1;
@@ -316,7 +316,7 @@ function start(root: HTMLElement) {
     zone.style.bottom = pct(ZONE.min);
     zone.style.height = `${((ZONE.max - ZONE.min) / 220) * 100}%`;
     set(field('temp'), `${Math.round(s.temp)}°C`);
-    const tz = s.temp < ZONE.min - 5 ? 'cold' : s.temp > 170 ? 'hot' : s.temp > ZONE.max + 5 ? 'warm' : 'ok';
+    const tz = s.temp < ZONE.min - 5 ? 'cold' : s.temp > 170 ? 'hot' : s.temp > BURN.hotFrom ? 'warm' : 'ok';
     field('gauge').dataset.zone = tz;
     set(field('tempHint'), { cold: 'Trop froid', ok: 'Low & slow', warm: 'Un peu chaud', hot: 'Ça brûle !' }[tz]);
     field('fuel').style.width = `${s.fuel}%`;
@@ -351,7 +351,7 @@ function start(root: HTMLElement) {
     rebuild('slots', s.slots.map((m) => m?.uid ?? 0).join(',') + `|${n}`, slotsEl, () => s.slots.slice(0, n).map((m, i) => m ? `
       <li class="gp-slot" data-slot="${i}">
         <div class="gp-slot-head"><strong>${PRODUCTS[m.product].name}</strong><span class="gp-status" data-s="status"></span></div>
-        <div class="gp-bar"><span data-s="bar"></span><i data-s="target"></i></div>
+        <div class="gp-bar"><span data-s="bar"></span><b data-s="burn" title="Brûlure"></b><i data-s="target"></i></div>
         <div class="gp-slot-foot"><span data-s="temp"></span><span data-s="q"></span>
           <button type="button" class="btn btn-ghost btn-sm" data-act="pull" data-arg="${i}">Sortir</button></div>
       </li>` : `<li class="gp-slot gp-slot--empty">Emplacement ${i + 1} · vide</li>`).join(''));
@@ -364,11 +364,17 @@ function start(root: HTMLElement) {
       (li as HTMLElement).dataset.status = see ? st : 'hidden';
       set(li.querySelector('[data-s="status"]'), see ? STATUS[st] : 'Couvercle fermé');
       set(li.querySelector('[data-s="temp"]'), see ? `${Math.round(m.temp)}°C / ${p.target}°C à cœur` : `?? °C / ${p.target}°C à cœur`);
-      set(li.querySelector('[data-s="q"]'), see ? '★'.repeat(stars(qualityOf(m))) : '');
+      set(li.querySelector('[data-s="q"]'), see && st !== 'burnt' ? '★'.repeat(stars(qualityOf(m))) : '');
       const bar = li.querySelector<HTMLElement>('[data-s="bar"]')!;
-      bar.style.width = see ? `${Math.min(100, (m.temp / (p.target + 15)) * 100)}%` : '0%';
-      li.querySelector<HTMLElement>('[data-s="target"]')!.style.left = `${(p.target / (p.target + 15)) * 100}%`;
-      li.querySelector<HTMLButtonElement>('[data-act="pull"]')!.disabled = !s.lid;
+      // Jusqu'au repère : la cuisson. Après le repère : la surcuisson, qui file vers le rouge (au bout : poubelle).
+      bar.style.width = see ? `${cookFill(m) * 100}%` : '0%';
+      // Barre de brûlure (chaleur au-dessus de la zone) : elle mange la barre de cuisson par la droite
+      li.querySelector<HTMLElement>('[data-s="burn"]')!.style.width = see ? `${Math.round(m.burn * 100)}%` : '0%';
+      li.querySelector<HTMLElement>('[data-s="target"]')!.style.left = `${p.mark * 100}%`;
+      li.querySelector<HTMLElement>('.gp-bar')!.style.setProperty('--mark', `${p.mark * 100}%`);
+      const pull = li.querySelector<HTMLButtonElement>('[data-act="pull"]')!;
+      pull.disabled = !s.lid;
+      set(pull, st === 'burnt' ? 'Jeter' : 'Sortir');
     });
 
     // Le stand
@@ -588,12 +594,15 @@ function start(root: HTMLElement) {
     const freeSlot = s.slots.some((m, i) => !m && i < slotCount(s));
     if (s.fuel <= 0 && s.logs > 0) return 'Allume le feu : clique sur le foyer pour mettre une bûche.';
     if (s.fuel <= 0) return 'Plus de bois : « Acheter » → bûches de chêne.';
+    const burnt = s.slots.find((m) => m && statusOf(m) === 'burnt');
+    if (burnt) return `Pièce brûlée (${PRODUCTS[burnt.product].short.toLowerCase()}) : ouvre le couvercle et jette-la, elle prend une place pour rien.`;
+    if (s.temp > BURN.hotFrom && s.slots.some(Boolean) && !s.lid) return 'Trop chaud : la viande brûle ! Tire la manette rouge vers la gauche.';
     if (ready && (s.upg.probe || s.lid)) return `${PRODUCTS[ready.product].short} est à point : clique sur le fût pour ouvrir le couvercle, puis « Sortir ».`;
     if (servable) return `Un client veut ${PRODUCTS[servable.product].short.toLowerCase()} et tu en as : clique « Servir ».`;
     if (s.smokeQ >= 0 && s.smokeQ <= 0.35 && !s.lid) return 'Fumée blanche : tire la manette rouge du foyer vers la droite.';
-    if (s.temp > 155 && !s.lid) return 'Trop chaud : tire la manette rouge du foyer vers la gauche.';
+    if (s.temp > BURN.hotFrom && !s.lid) return 'Trop chaud : tire la manette rouge du foyer vers la gauche.';
     if (s.lid && !(freeSlot && hasFridge)) return 'Referme le couvercle (clic sur le fût), la chaleur s’échappe.';
-    if (s.temp < ZONE.min - 5 && !s.lid) return s.fuel < 25 ? 'Le feu faiblit : clique sur le foyer pour une bûche.' : `Ça chauffe… attends d’atteindre ${ZONE.min} °C.`;
+    if (s.temp < ZONE.min - 5 && !s.lid) return s.fuel < 25 ? 'Trop froid, la cuisson n’avance presque plus : clique sur le foyer pour une bûche.' : `Ça chauffe… sous ${ZONE.min} °C la cuisson avance à peine.`;
     if (s.fuel < 20 && s.logs > 0) return 'Le feu faiblit : clique sur le foyer pour une bûche.';
     if (s.logs < 3) return 'Bois presque épuisé : « Acheter » → bûches.';
     if (freeSlot && hasFridge) return s.lid ? 'Clique une pièce du frigo pour la poser sur la grille.' : 'Place libre sur la grille : clique sur le fût pour ouvrir, puis pose une pièce.';

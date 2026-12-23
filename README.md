@@ -67,7 +67,7 @@ Les tests ([Vitest](https://vitest.dev)) sont dans `tests/` :
 
 | Fichier                     | Ce qu’il vérifie                                                                 |
 | :-------------------------- | :------------------------------------------------------------------------------- |
-| `tests/game.test.ts`        | Tests unitaires de la simulation : feu, inertie, fumée, cuisson, clients, achats, arbre de compétences, faillite |
+| `tests/game.test.ts`        | Tests unitaires de la simulation : feu, inertie, fumée, cuisson (lente sous la zone, brûlure au-dessus de 140 °C, surcuisson si on oublie la viande, pièce carbonisée jetée), clients, achats, arbre de compétences, faillite |
 | `tests/save.test.ts`        | Sauvegarde localStorage, anciennes sauvegardes, historique pour remonter le temps |
 | `tests/regression.test.ts`  | Non-régression : un joueur automatique doit encaisser 2 500 € en moins d’une heure, l’automatisation reste de la fin de jeu, ne rien faire ne rapporte rien ; constantes d’équilibrage et déroulé d’une journée de référence figés dans `tests/__snapshots__/` |
 | `tests/dev-tools.test.ts`   | Chaque outil et chaque scénario du banc de test `/dev/` fonctionne |
@@ -90,7 +90,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 
 ## Le jeu (`/jeu/`) en bref
 
-- **Phase 1** : tenir le feu du fumoir (bûches, clapet, couvercle), cuire, servir, débloquer l’arbre de compétences puis une équipe automatique. Tout se fait directement en 3D ; le bouton **? Aide** (touche `H`) liste gestes et raccourcis.
+- **Phase 1** : tenir le feu du fumoir (bûches, clapet, couvercle) dans la zone 105–140 °C — en dessous la cuisson n’avance presque plus, au-dessus de 140 °C une barre de brûlure rayée monte, et une pièce oubliée après « à point » voit sa barre de cuisson filer dans le rouge ; si la brûlure rejoint la barre de cuisson (ou si la cuisson arrive au bout du rouge), la pièce est brûlée et part à la poubelle ; le repère « à point » dépend de la viande (`mark` dans `PRODUCTS`) : plus il est à droite, moins il y a de marge (`BURN`, `OVERCOOK`, `cookSpeed`, `burnRate` dans `game.ts`) —, cuire, servir, débloquer l’arbre de compétences puis une équipe automatique. Tout se fait directement en 3D ; le bouton **? Aide** (touche `H`) liste gestes et raccourcis.
 - **Phase 2** (parodie, une fois l’arbre complété) : voleurs, dojo (jeu de rythme), série de victoires, 3 boss, bombe de fin de partie. Le chamboule-tout est ouvert dans les deux phases.
 - **Code de triche** (à garder secret, absent de l’aide) : dans le chamboule-tout, 10 clics rapprochés (moins de 2,5 s entre deux) sur le cochon en peluche de l’étagère de droite, rangée du haut, le plus proche du centre. Il ne réagit pas avant le 10ᵉ clic, puis explose ; un forain apporte 20 000 €. Une fois par partie (`fairCheat` dans `game.ts`).
 - **Tutos guidés** : celui du fumoir et celui de la phase 2, affichés une seule fois (mémorisé dans le navigateur), rejouables à volonté dans ⚙ Réglages.

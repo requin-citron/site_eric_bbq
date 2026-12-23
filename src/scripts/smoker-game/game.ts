@@ -5,6 +5,8 @@ export type ProductId = 'saucisses' | 'filet' | 'ribs' | 'poitrine' | 'epaule';
 
 export interface Product {
   id: ProductId;
+  /** Repère « à point » sur la barre de cuisson (0–1). Plus il est à droite, plus la zone rouge est courte : moins de marge. */
+  mark: number;
   name: string;
   short: string;
   cost: number;   // prix d'achat de la pièce crue
@@ -16,11 +18,11 @@ export interface Product {
 }
 
 export const PRODUCTS: Record<ProductId, Product> = {
-  saucisses: { id: 'saucisses', name: 'Saucisses fumées', short: 'Saucisses', cost: 3, price: 16, target: 72, k: 0.55, stall: false, weight: 3 },
-  filet: { id: 'filet', name: 'Filet mignon', short: 'Filet', cost: 6, price: 28, target: 63, k: 0.4, stall: false, weight: 2 },
-  ribs: { id: 'ribs', name: 'Travers (ribs)', short: 'Ribs', cost: 8, price: 36, target: 92, k: 0.2, stall: false, weight: 3 },
-  poitrine: { id: 'poitrine', name: 'Poitrine de porc', short: 'Poitrine', cost: 9, price: 44, target: 90, k: 0.17, stall: false, weight: 2.5 },
-  epaule: { id: 'epaule', name: 'Épaule effilochée', short: 'Épaule', cost: 12, price: 64, target: 94, k: 0.15, stall: true, weight: 2 },
+  saucisses: { mark: 0.84, id: 'saucisses', name: 'Saucisses fumées', short: 'Saucisses', cost: 3, price: 16, target: 72, k: 0.55, stall: false, weight: 3 },
+  filet: { mark: 0.8, id: 'filet', name: 'Filet mignon', short: 'Filet', cost: 6, price: 28, target: 63, k: 0.4, stall: false, weight: 2 },
+  ribs: { mark: 0.75, id: 'ribs', name: 'Travers (ribs)', short: 'Ribs', cost: 8, price: 36, target: 92, k: 0.2, stall: false, weight: 3 },
+  poitrine: { mark: 0.72, id: 'poitrine', name: 'Poitrine de porc', short: 'Poitrine', cost: 9, price: 44, target: 90, k: 0.17, stall: false, weight: 2.5 },
+  epaule: { mark: 0.68, id: 'epaule', name: 'Épaule effilochée', short: 'Épaule', cost: 12, price: 64, target: 94, k: 0.15, stall: true, weight: 2 },
 };
 export const PRODUCT_IDS = Object.keys(PRODUCTS) as ProductId[];
 
@@ -73,6 +75,57 @@ export const COMBAT: CombatSkill[] = [
   },
 ];
 export const ZONE = { min: 105, max: 140 }; // la zone « low & slow »
+
+/**
+ * Hors de la zone, ça se paie :
+ *  - trop froid : la cuisson n'avance presque plus (vitesse × `cookSpeed`) ;
+ *  - trop chaud (au-dessus de 140 °C) : la viande brûle (barre rayée), d'autant plus vite qu'il fait chaud.
+ * Et une pièce oubliée sur la grille passe « trop cuite » : la barre de cuisson continue dans le rouge
+ * après la cible (`over`). Barre de brûlure qui rejoint la barre de cuisson, ou cuisson au bout du rouge : brûlée,
+ * invendable, on ne peut que la jeter.
+ */
+export const BURN = {
+  /** La brûlure commence dès qu'on dépasse la zone. */
+  hotFrom: ZONE.max,
+  /** Brûlure par heure de jeu, 25 °C au-dessus du seuil (proportionnelle à l'écart). */
+  hotRate: 0.12,
+};
+/** Surcuisson d'une pièce à point qu'on laisse sur la grille. */
+export const OVERCOOK = {
+  /** Avancée de la barre dans le rouge, en part de la barre entière par heure de jeu.
+   *  La zone rouge (1 − mark) se remplit donc plus vite quand elle est courte :
+   *  saucisses ≈ 1 h 25 d'oubli (17 s en ×1), épaule ≈ 2 h 40 (32 s). */
+  barRate: 0.12,
+  /** Au-delà de cette part, la pièce est « trop cuite ». */
+  dryFrom: 0.5,
+  /** Jusque-là, la note reste parfaite. */
+  graceUntil: 0.25,
+};
+
+/** Remplissage de la barre de cuisson (0–1) : jusqu'au repère la cuisson, après lui la surcuisson. */
+export function cookFill(m: Meat): number {
+  const p = PRODUCTS[m.product];
+  const over = m.over ?? 0;
+  if (over > 0 || m.temp >= p.target) return Math.min(1, p.mark + over * (1 - p.mark));
+  return clamp((m.temp / p.target) * p.mark);
+}
+
+/** Brûlée : la barre de brûlure (par la droite) a rejoint la barre de cuisson, ou la surcuisson est au bout. */
+export function isBurnt(m: Meat): boolean {
+  return (m.over ?? 0) >= 1 || m.burn >= 1 || (m.burn > 0 && m.burn + cookFill(m) >= 1);
+}
+
+/** Vitesse de cuisson selon la chambre : normale dans la zone, quasi nulle quand il fait trop froid. */
+export function cookSpeed(chamber: number): number {
+  if (chamber >= ZONE.min) return 1;
+  const k = clamp((chamber - 85) / (ZONE.min - 85));
+  return Math.max(0.02, 0.05 + 0.95 * k * k);
+}
+
+/** Brûlure gagnée par heure de jeu : seulement quand la chambre dépasse la zone. */
+export function burnRate(chamber: number): number {
+  return chamber > BURN.hotFrom ? ((chamber - BURN.hotFrom) / 25) * BURN.hotRate : 0;
+}
 const AMBIENT = 18;
 
 export interface Meat {
@@ -81,7 +134,8 @@ export interface Meat {
   temp: number;   // à cœur
   smoke: number;  // fumée accumulée, pondérée par sa qualité
   smokeW: number; // temps passé à prendre la fumée
-  burn: number;   // 0–1, carbonisation
+  burn: number;   // 0–1, brûlure due à la chaleur (au-dessus de la zone)
+  over?: number;  // 0–1, surcuisson : temps passé sur la grille après être à point
   hours: number;
   ready: boolean;
   dry: boolean;
@@ -163,17 +217,21 @@ export const clockLabel = (s: State) => {
 /** Qualité finale (0–1) si on sort la pièce maintenant. */
 export function qualityOf(m: Meat): number {
   const d = m.temp - PRODUCTS[m.product].target;
-  const done = d < -8 ? 0.25 : d < -3 ? 0.65 : d < 0 ? 0.9 : d <= 10 ? 1 : d <= 18 ? 0.8 : 0.55;
+  const over = m.over ?? 0;
+  const done = d < -8 ? 0.25 : d < -3 ? 0.65 : d < 0 ? 0.9
+    : over <= OVERCOOK.graceUntil ? 1 : 1 - 0.5 * (over - OVERCOOK.graceUntil) / (1 - OVERCOOK.graceUntil);
   const smoke = m.smokeW > 0 ? m.smoke / m.smokeW : 0;
+  if (isBurnt(m)) return 0; // brûlée
   return clamp(done * (0.7 + 0.3 * smoke) * (1 - 0.6 * m.burn));
 }
 
-export type MeatStatus = 'raw' | 'cooking' | 'stall' | 'ready' | 'dry';
+export type MeatStatus = 'raw' | 'cooking' | 'stall' | 'ready' | 'dry' | 'burnt';
 export function statusOf(m: Meat): MeatStatus {
   const p = PRODUCTS[m.product];
   const d = m.temp - p.target;
-  if (d > 10) return 'dry';
-  if (d >= 0) return 'ready';
+  const over = m.over ?? 0;
+  if (isBurnt(m)) return 'burnt';
+  if (d >= 0 || over > 0) return over >= OVERCOOK.dryFrom ? 'dry' : 'ready';
   if (p.stall && m.temp >= 63 && m.temp <= 74) return 'stall';
   return m.temp < 40 ? 'raw' : 'cooking';
 }
@@ -205,7 +263,7 @@ export function loadMeat(s: State, slot: number, id: ProductId): boolean {
   if (s.slots[slot]) return false;
   if (s.fridge[id] <= 0) { say(s, `Plus de ${p.short.toLowerCase()} au frigo : passe par « Acheter ».`, 'warn'); return false; }
   s.fridge[id] -= 1;
-  s.slots[slot] = { uid: s.nextId++, product: id, temp: 5, smoke: 0, smokeW: 0, burn: 0, hours: 0, ready: false, dry: false };
+  s.slots[slot] = { uid: s.nextId++, product: id, temp: 5, smoke: 0, smokeW: 0, burn: 0, over: 0, hours: 0, ready: false, dry: false };
   return true;
 }
 
@@ -215,6 +273,10 @@ export function pullMeat(s: State, slot: number, by?: string): boolean {
   if (!s.lid && !by) { say(s, 'Ouvre le couvercle pour sortir la viande.', 'warn'); return false; }
   const q = qualityOf(m);
   s.slots[slot] = null;
+  if (statusOf(m) === 'burnt') {
+    say(s, `${by ? `${by} jette une pièce brûlée` : 'Pièce brûlée, direct à la poubelle'} (${PRODUCTS[m.product].short.toLowerCase()}).`, 'bad');
+    return true;
+  }
   s.stock.push({ uid: m.uid, product: m.product, quality: q, age: 0 });
   const p = PRODUCTS[m.product];
   const verdict = q >= 0.85 ? 'parfait' : q >= 0.6 ? 'correct' : statusOf(m) === 'dry' ? 'trop sec' : 'pas terrible';
@@ -226,7 +288,8 @@ export function pullMeat(s: State, slot: number, by?: string): boolean {
 function staffWork(s: State) {
   // L'apprenti sort ce qui est à point
   if (s.upg.apprenti) {
-    s.slots.forEach((m, i) => { if (m && statusOf(m) === 'ready') pullMeat(s, i, 'L’apprenti'); });
+    // (et jette ce qui a brûlé, et récupère ce qui commence à trop cuire)
+    s.slots.forEach((m, i) => { if (m && ['ready', 'dry', 'burnt'].includes(statusOf(m))) pullMeat(s, i, 'L’apprenti'); });
   }
   // Le second remplit la grille : d'abord ce que les clients attendent, sinon ce qui manque au stock
   if (s.upg.second) {
@@ -236,7 +299,7 @@ function staffWork(s: State) {
       if (s.fridge[id] <= 0 && s.money >= PRODUCTS[id].cost + 20) { s.money -= PRODUCTS[id].cost; s.fridge[id] += 1; }
       if (s.fridge[id] <= 0) break;
       s.fridge[id] -= 1;
-      s.slots[i] = { uid: s.nextId++, product: id, temp: 5, smoke: 0, smokeW: 0, burn: 0, hours: 0, ready: false, dry: false };
+      s.slots[i] = { uid: s.nextId++, product: id, temp: 5, smoke: 0, smokeW: 0, burn: 0, over: 0, hours: 0, ready: false, dry: false };
     }
   }
   // Le serveur sert dès que possible
@@ -640,14 +703,15 @@ export function step(s: State, dh: number) {
   for (const m of s.slots) {
     if (!m) continue;
     const p = PRODUCTS[m.product];
-    const k = p.k * (p.stall && m.temp >= 63 && m.temp <= 74 ? 0.3 : 1);
+    const k = p.k * (p.stall && m.temp >= 63 && m.temp <= 74 ? 0.3 : 1) * cookSpeed(s.temp);
     m.temp += (s.temp - m.temp) * (1 - Math.exp(-k * dh));
     if (m.temp < 60 && s.smokeQ >= 0 && !s.lid) { m.smoke += s.smokeQ * dh; m.smokeW += dh; }
-    if (s.temp > 170) m.burn = Math.min(1, m.burn + ((s.temp - 170) / 40) * dh * 0.4);
+    m.burn = Math.min(1, m.burn + burnRate(s.temp) * dh);
+    if (m.temp >= p.target) m.over = Math.min(1, (m.over ?? 0) + (OVERCOOK.barRate / (1 - p.mark)) * dh);
     m.hours += dh;
     // Pas de notification : sans sonde, c'est au joueur d'aller vérifier.
     if (!m.ready && m.temp >= p.target) m.ready = true;
-    if (!m.dry && m.temp >= p.target + 11) m.dry = true;
+    if (!m.dry && (m.over ?? 0) >= OVERCOOK.dryFrom) m.dry = true;
   }
 
   // Le stock attend au chaud mais perd peu à peu

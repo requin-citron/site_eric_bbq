@@ -127,11 +127,16 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gp-slot[data-status="ready"] { border-color: var(--accent); }
 .gp-slot[data-status="ready"] .gp-status { color: var(--accent); }
 .gp-slot[data-status="dry"] .gp-status { color: #ff5a3c; }
-.gp-bar { position: relative; height: 6px; margin-top: 8px; background: #26221f; }
+.gp-bar { position: relative; height: 6px; margin-top: 8px; background: linear-gradient(90deg, #26221f var(--mark, 70%), #2e2420 var(--mark, 70%), #4a1d14 100%); }
 .gp-bar span { position: absolute; inset: 0 auto 0 0; background: #6d8db0; transition: width .3s linear; }
-.gp-slot[data-status="ready"] .gp-bar span { background: var(--accent); }
-.gp-slot[data-status="dry"] .gp-bar span { background: #d93a24; }
+.gp-slot[data-status="ready"] .gp-bar span { background: linear-gradient(90deg, #6d8db0 0, var(--accent) 50%); }
+.gp-slot[data-status="dry"] .gp-bar span { background: linear-gradient(90deg, #6d8db0 0, var(--accent) 45%, #d93a24 80%); }
 .gp-bar i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+/* Brûlure : grignote la barre de cuisson par la droite, en noir rayé de rouge */
+.gp-bar b { position: absolute; inset: 0 0 0 auto; width: 0; background: repeating-linear-gradient(135deg, #1a0d08 0 4px, #b3261e 4px 7px); transition: width .3s linear; }
+.gp-slot[data-status="burnt"] { border-color: #5a1a10; background: #1a0f0c; }
+.gp-slot[data-status="burnt"] .gp-status { color: #ff5a3c; }
+.gp-slot[data-status="burnt"] .gp-bar span { background: #3a2a24; }
 
 .gp-cust { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); }
 .gp-cust-name { font-weight: 600; font-size: .9rem; }

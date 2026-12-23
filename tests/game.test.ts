@@ -156,19 +156,106 @@ describe('la viande', () => {
     expect(G.pullMeat(s, 0)).toBe(false);
   });
 
-  const meat = (product: G.ProductId, d: number, smoke = 1, burn = 0): G.Meat => ({
-    uid: 1, product, temp: G.PRODUCTS[product].target + d, smoke, smokeW: 1, burn, hours: 5, ready: false, dry: false,
+  const meat = (product: G.ProductId, d: number, smoke = 1, burn = 0, over = 0): G.Meat => ({
+    uid: 1, product, temp: G.PRODUCTS[product].target + d, smoke, smokeW: 1, burn, over, hours: 5, ready: false, dry: false,
   });
 
   it.each([
-    [-12, 0.25], [-5, 0.65], [-1, 0.9], [0, 1], [10, 1], [15, 0.8], [25, 0.55],
+    [-12, 0.25], [-5, 0.65], [-1, 0.9], [0, 1], [10, 1], [25, 1],
   ])('note de cuisson à %i °C de la cible : %f', (d, expected) => {
     expect(G.qualityOf(meat('ribs', d))).toBeCloseTo(expected, 5);
   });
 
-  it('la fumée compte pour 30 % de la note, la carbonisation la fait chuter', () => {
+  it.each([
+    [0, 1], [0.25, 1], [0.625, 0.75], [0.99, 0.5067],
+  ])('surcuisson %f : note %f', (over, expected) => {
+    expect(G.qualityOf(meat('ribs', 5, 1, 0, over))).toBeCloseTo(expected, 3);
+  });
+
+  it('la fumée compte pour 30 % de la note, la brûlure la fait chuter, carbonisée elle ne vaut rien', () => {
     expect(G.qualityOf(meat('ribs', 2, 0))).toBeCloseTo(0.7, 5);
-    expect(G.qualityOf(meat('ribs', 2, 1, 1))).toBeCloseTo(0.4, 5);
+    expect(G.qualityOf(meat('ribs', 2, 1, 0.2))).toBeCloseTo(0.88, 5);
+    expect(G.qualityOf(meat('ribs', 2, 1, 1))).toBe(0);
+    expect(G.statusOf(meat('ribs', 2, 1, 1))).toBe('burnt');
+  });
+
+  describe('hors de la zone low & slow', () => {
+    /** Heures pour que des ribs soient à point, chambre maintenue à `chamber` °C. */
+    const hoursToReady = (chamber: number) => {
+      const s = G.createState();
+      s.slots[0] = { ...meat('ribs', 0), temp: 5, hours: 0 };
+      let h = 0;
+      while (G.statusOf(s.slots[0]!) !== 'ready' && G.statusOf(s.slots[0]!) !== 'burnt' && h < 60) {
+        s.temp = chamber; s.fuel = 0; // chambre forcée à température fixe
+        G.step(s, 0.05); h += 0.05;
+      }
+      return { h, burn: s.slots[0]!.burn, status: G.statusOf(s.slots[0]!) };
+    };
+
+    it('trop froid : la cuisson n’avance presque plus', () => {
+      expect(G.cookSpeed(120)).toBe(1);
+      expect(G.cookSpeed(G.ZONE.min)).toBe(1);
+      expect(G.cookSpeed(95)).toBeLessThan(0.35);
+      expect(G.cookSpeed(80)).toBeLessThan(0.06);
+      expect(hoursToReady(98).h).toBeGreaterThan(hoursToReady(120).h * 3);
+    });
+
+    it('dans la zone : la barre de brûlure ne bouge pas', () => {
+      expect(hoursToReady(130).burn).toBe(0);
+      expect(hoursToReady(G.ZONE.max).burn).toBe(0);
+    });
+
+    it('trop chaud : la viande brûle, et carbonise si on pousse', () => {
+      const warm = hoursToReady(150);
+      expect(warm.burn).toBeGreaterThan(0.1);
+      expect(warm.status).toBe('ready'); // abîmée, mais encore vendable
+      const r = hoursToReady(185);
+      expect(r.status).toBe('burnt'); // les barres se rejoignent avant même la cuisson
+      expect(r.burn).toBeLessThan(1);
+    });
+
+    it('le repère « à point » dépend de la viande : zone rouge courte, moins de marge', () => {
+      const forgotten = (id: G.ProductId) => {
+        const s = G.createState();
+        s.slots[0] = { ...meat(id, 2), over: 0 };
+        let h = 0;
+        while (G.statusOf(s.slots[0]!) !== 'burnt' && h < 20) { s.temp = 125; s.fuel = 0; G.step(s, 0.02); h += 0.02; }
+        return h;
+      };
+      expect(G.PRODUCTS.saucisses.mark).toBeGreaterThan(G.PRODUCTS.epaule.mark);
+      expect(forgotten('saucisses')).toBeLessThan(forgotten('epaule') * 0.6);
+    });
+
+    it('une pièce oubliée sur la grille passe trop cuite puis carbonisée, sans brûlure', () => {
+      const s = G.createState();
+      s.slots[0] = meat('ribs', 3); // à point
+      const forget = (h: number) => { for (let i = 0; i < h / 0.05; i++) { s.temp = 125; s.fuel = 0; G.step(s, 0.05); } };
+      forget(0.5);
+      expect(G.statusOf(s.slots[0]!)).toBe('ready');
+      forget(1.5);
+      expect(G.statusOf(s.slots[0]!)).toBe('dry');
+      forget(2);
+      expect(G.statusOf(s.slots[0]!)).toBe('burnt');
+      expect(s.slots[0]!.burn).toBe(0); // la barre rayée, c'est seulement la chaleur
+    });
+
+    it('une pièce carbonisée se jette : elle ne va pas au stock', () => {
+      const s = lidOpen();
+      s.slots[0] = meat('ribs', 5, 1, 1);
+      expect(G.pullMeat(s, 0)).toBe(true);
+      expect(s.slots[0]).toBeNull();
+      expect(s.stock).toHaveLength(0);
+      expect(s.messages.at(-1)?.text).toMatch(/poubelle/);
+    });
+
+    it('l’apprenti jette les pièces carbonisées', () => {
+      const s = G.createState();
+      s.upg.apprenti = true;
+      s.slots[0] = meat('ribs', 5, 1, 1);
+      G.step(s, 0.5);
+      expect(s.slots[0]).toBeNull();
+      expect(s.stock).toHaveLength(0);
+    });
   });
 
   it('statuts : cru, cuisson, plateau, à point, trop cuit', () => {
@@ -177,7 +264,13 @@ describe('la viande', () => {
     expect(G.statusOf({ ...meat('epaule', 0), temp: 68 })).toBe('stall');
     expect(G.statusOf({ ...meat('ribs', 0), temp: 68 })).toBe('cooking'); // pas de plateau pour les ribs
     expect(G.statusOf(meat('ribs', 5))).toBe('ready');
-    expect(G.statusOf(meat('ribs', 12))).toBe('dry');
+    expect(G.statusOf(meat('ribs', 12))).toBe('ready'); // c'est le temps passé après la cible qui dessèche
+    expect(G.statusOf(meat('ribs', 5, 1, 0, 0.6))).toBe('dry');
+    expect(G.statusOf(meat('ribs', 5, 1, 0, 1))).toBe('burnt');
+    // la brûlure rejoint la barre de cuisson : brûlée, même avant le repère « à point »
+    expect(G.statusOf(meat('ribs', -10, 1, 0.3))).toBe('cooking');
+    expect(G.statusOf(meat('ribs', -10, 1, 0.5))).toBe('burnt');
+    expect(G.statusOf(meat('ribs', 2, 1, 0.4))).toBe('burnt');
   });
 
   it('l’épaule cale pendant le plateau (stall)', () => {

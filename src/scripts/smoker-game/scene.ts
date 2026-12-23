@@ -1018,7 +1018,8 @@ export class SmokerScene {
       const status = statusOf(m);
       for (const mat of entry.mats) {
         mat.color.copy(RAW).lerp(BARK, Math.min(1, cook * (0.55 + 0.45 * smoke) + Math.min(0.3, m.hours * 0.04)));
-        if (m.burn > 0) mat.color.lerp(CHAR, m.burn);
+        const char = Math.max(m.burn, ((m.over ?? 0) - 0.5) * 2);
+        if (char > 0) mat.color.lerp(CHAR, Math.min(1, char));
         mat.emissive.setHex(status === 'ready' ? ORANGE : 0x000000);
         mat.emissiveIntensity = status === 'ready' ? 0.15 + Math.sin(t * 5) * 0.1 : 0;
       }

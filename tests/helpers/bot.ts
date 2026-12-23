@@ -25,7 +25,7 @@ export function playBot(reactEvery: number, maxDays = 30): BotResult {
     if ((s.temp < 112 && s.fuel < 60) || s.fuel < 25) G.addLog(s);
     G.setVent(s, s.temp > 135 ? 0.3 : s.temp < 110 ? 0.65 : 0.5);
     if (s.logs < 4) G.buyLogs(s, s.money > 60 ? 1 : 0);
-    const done = (m: G.Meat | null) => !!m && ['ready', 'dry'].includes(G.statusOf(m));
+    const done = (m: G.Meat | null) => !!m && ['ready', 'dry', 'burnt'].includes(G.statusOf(m));
     const free = s.slots.findIndex((m, i) => !m && i < G.slotCount(s));
     if (s.slots.some(done) || (free >= 0 && s.temp > 100)) {
       G.toggleLid(s);

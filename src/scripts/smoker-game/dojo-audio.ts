@@ -12,6 +12,7 @@
 import type { Judgement } from './dojo-lessons';
 import type { Sfx } from './dojo';
 
+import { getVolume, onVolume } from './volume';
 const MUTE_KEY = 'dojo-muted';
 
 /** Accords (fondamentale, tierce, quinte) : la mineur, fa, do, sol. */
@@ -43,7 +44,11 @@ export class DojoAudio {
 
   constructor() {
     try { this.muted = localStorage.getItem(MUTE_KEY) === '1'; } catch { /* sans importance */ }
+    onVolume(() => { if (this.ctx) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.05); });
   }
+
+  /** Niveau du bus principal : coupé, ou 0,6 × volume général. */
+  private level() { return this.muted ? 0 : 0.6 * getVolume(); }
 
   private ensure() {
     if (this.ctx) return this.ctx;
@@ -52,7 +57,7 @@ export class DojoAudio {
     const ctx = new AC();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.6;
+    this.master.gain.value = this.level();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
     this.master.connect(comp).connect(ctx.destination);
@@ -82,7 +87,7 @@ export class DojoAudio {
   setMuted(m: boolean) {
     this.muted = m;
     try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* idem */ }
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.05);
+    if (this.ctx) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.05);
   }
 
   /** Démarre le morceau. Le temps 0 du jeu est un peu dans le futur pour laisser le son s'installer. */

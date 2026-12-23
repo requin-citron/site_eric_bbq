@@ -106,6 +106,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 | `low-slow-tycoon-best`       | Record d’argent gagné au total (affiché en cas de faillite), gardé même après une nouvelle partie |
 | `low-slow-tycoon-quality`    | Qualité graphique choisie                       |
 | `dojo-muted`                 | Son coupé ou non (tout le jeu)                  |
+| `low-slow-volume`            | Volume général, de 0 à 1 (tout le jeu)          |
 | `vent-hint-done`             | Manette du clapet déjà utilisée (fin de l’indice qui clignote) |
 | `low-slow-tuto-base`, `low-slow-tuto-phase2` | Tutos déjà vus (localStorage) : ils ne se relancent plus tout seuls |
 
@@ -114,7 +115,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 | Quoi                                  | Fichier                                     |
 | :------------------------------------ | :------------------------------------------ |
 | Textes, liens, e-mail, menu           | `src/data/site.ts`                          |
-| Jeu : ambiance sonore (fond, forain, grésillement) | `ambience.ts` (volumes, fréquence des annonces) ; fichiers dans `public/sounds/` |
+| Jeu : ambiance sonore (fond, forain, grésillement, caisse) | `ambience.ts` (volumes, fréquence des annonces) ; fichiers dans `public/sounds/` |
 | Photos                                | `src/assets/photos/`                        |
 | Logo                                  | `src/assets/brand/logo.png`                 |
 | Couleurs, polices, style « Fumoir »   | `src/styles/theme.css`                      |

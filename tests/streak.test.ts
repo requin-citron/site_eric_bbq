@@ -42,9 +42,9 @@ describe('série', () => {
     for (let i = 0; i < 3; i++) beat(s);
     expect(s.tourneeUntil).toBeGreaterThan(s.clock);
     beat(s); beat(s);
-    expect(s.bodyguard).toBe(true);
-    beat(s); // le garde du corps s'en charge : série +1 sans combat
-    expect(s.bodyguard).toBe(false);
+    expect(s.rabatteur).toBe(true);
+    beat(s); // le rabatteur reste tant qu'on gagne
+    expect(s.rabatteur).toBe(true);
     expect(s.streak).toBe(6);
     beat(s);
     expect(s.billets).toBe(true);
@@ -155,12 +155,35 @@ describe('boss et bombe', () => {
     expect(s.nukeReady).toBe(false);
   });
 
-  it('le garde du corps ne s’attaque pas aux boss', () => {
-    const s = phase2();
-    s.streak = 7; s.bodyguard = true;
-    const t = G.spawnThief(s);
-    expect(t?.boss).toBe(8);
-    expect(s.bodyguard).toBe(true);
+  describe('le rabatteur (série de 5)', () => {
+    it('le stand ne ferme plus et les clients arrivent sans arrêt, même la nuit', () => {
+      const s = phase2();
+      s.prepUntil = 0; s.clock = 24 * 3 + 2; // 2 h du matin
+      expect(G.isOpen(s)).toBe(false);
+      s.rabatteur = true;
+      expect(G.isOpen(s)).toBe(true);
+      s.nextThief = s.clock + 100;
+      for (let i = 0; i < 100; i++) G.step(s, 0.02); // 2 h de jeu
+      expect(s.customers.length).toBeGreaterThan(0);
+    });
+
+    it('patience infinie : personne ne part, même après des heures', () => {
+      const s = phase2();
+      s.prepUntil = 0; s.clock = 24 * 3 + 12; s.rabatteur = true; s.nextThief = s.clock + 100;
+      s.customers.push({ id: 9, product: 'ribs', patience: 0.05, max: 3.5 });
+      for (let i = 0; i < 400; i++) G.step(s, 0.02); // 8 h
+      expect(s.lost).toBe(0);
+      expect(s.customers.some((c) => c.id === 9)).toBe(true);
+    });
+
+    it('il s’en va dès qu’on perd face à un voleur', () => {
+      const s = phase2();
+      s.rabatteur = true; s.streak = 5;
+      G.spawnThief(s);
+      G.resolveFight(s, 0);
+      expect(s.rabatteur).toBe(false);
+      expect(s.streak).toBe(0);
+    });
   });
 
   it('10 victoires d’affilée : la bombe est prête ; la lancer termine la partie', () => {
@@ -188,7 +211,7 @@ describe('boss et bombe', () => {
   it('une sauvegarde ancienne démarre sans série', async () => {
     const { revive } = await import('../src/scripts/smoker-game/save');
     const old: Record<string, unknown> = { ...G.createState() };
-    for (const k of ['streak', 'bestStreak', 'nukeReady', 'nuked', 'bodyguard', 'billets', 'tourneeUntil']) delete old[k];
+    for (const k of ['streak', 'bestStreak', 'nukeReady', 'nuked', 'rabatteur', 'billets', 'tourneeUntil']) delete old[k];
     const s = revive(old)!;
     expect([s.streak, s.bestStreak, s.nukeReady, s.nuked]).toEqual([0, 0, false, false]);
   });

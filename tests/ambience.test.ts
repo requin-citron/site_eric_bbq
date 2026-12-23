@@ -25,10 +25,9 @@ describe('ambiance sonore', () => {
     expect(ambienceTargets({ ...base, sizzle: true, mode: 'dojo' }).sizzle).toBe(0);
   });
 
-  it('dojo / combat / chamboule-tout : le fond baisse ; bombe ou son coupé : silence', () => {
-    expect(ambienceTargets({ ...base, mode: 'dojo' }).beds.foule).toBeLessThan(ambienceTargets(base).beds.foule * 0.3);
-    expect(ambienceTargets({ ...base, mode: 'dojo' }).announcer).toBe(false);
-    for (const t of [ambienceTargets({ ...base, mode: 'nuke' }), ambienceTargets({ ...base, muted: true, sizzle: true })]) {
+  it('dojo, combat, chamboule-tout, bombe ou son coupé : aucune ambiance de la place', () => {
+    const cases = ['dojo', 'brawl', 'fair', 'nuke'].map((mode) => ambienceTargets({ ...base, mode, sizzle: true }));
+    for (const t of [...cases, ambienceTargets({ ...base, muted: true, sizzle: true })]) {
       expect(Object.values(t.beds).every((v) => v === 0)).toBe(true);
       expect(t.sizzle).toBe(0);
       expect(t.announcer).toBe(false);

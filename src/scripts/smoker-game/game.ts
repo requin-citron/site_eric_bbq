@@ -182,7 +182,7 @@ export interface State {
   streak: number;        // victoires d'affilée contre les voleurs
   bestStreak: number;
   tourneeUntil: number;  // Tournée générale active jusqu'à cette heure
-  bodyguard: boolean;    // Garde du corps disponible
+  rabatteur: boolean;    // Rabatteur sur la place : clients en continu, patience infinie (jusqu'au prochain combat perdu)
   billets: boolean;      // Pluie de billets (jusqu'à la fin de la série)
   nukeReady: boolean;    // la bombe peut être lancée
   nuked: boolean;        // la place a été atomisée : partie terminée
@@ -200,7 +200,7 @@ export function createState(): State {
     upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
     fridge: { saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 },
     martial: { bjj: { unlocked: false, level: 0 }, muay: { unlocked: false, level: 0 }, mma: { unlocked: false, level: 0 } },
-    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, bodyguard: false, billets: false, nukeReady: false, nuked: false, fair: { played: 0, won: 0, net: 0, cheat: false }, insta: false,
+    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, rabatteur: false, billets: false, nukeReady: false, nuked: false, fair: { played: 0, won: 0, net: 0, cheat: false }, insta: false,
     messages: [], nextId: 1,
   };
 }
@@ -212,7 +212,7 @@ export const hourOf = (s: State) => s.clock % 24;
 export const dayOf = (s: State) => Math.floor(s.clock / 24);
 /** Jour 0 : journée de préparation, sans clients, pour lancer les premières cuissons tranquillement. */
 export const isPrep = (s: State) => s.clock < (s.prepUntil ?? 0);
-export const isOpen = (s: State) => { const h = hourOf(s); return !isPrep(s) && h >= 11 && h < 22; };
+export const isOpen = (s: State) => { const h = hourOf(s); return !isPrep(s) && (s.rabatteur || (h >= 11 && h < 22)); };
 export const clockLabel = (s: State) => {
   const h = hourOf(s);
   return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -487,11 +487,13 @@ export const BOSSES: Record<number, { name: string; subtitle: string; level: num
 };
 /** Bonus de précision des boss à puissance maximale (−16 points). */
 export const BOSS_POWER_BONUS = 0.16;
-export type StreakRewardId = 'tournee' | 'garde' | 'billets' | 'bombe';
+/** Avec le rabatteur, les clients arrivent 2,5 fois plus souvent (file d'attente toujours limitée à 6). */
+export const RABATTEUR_RUSH = 2.5;
+export type StreakRewardId = 'tournee' | 'rabatteur' | 'billets' | 'bombe';
 /** Récompenses automatiques, débloquées en atteignant la série indiquée. */
 export const STREAK_REWARDS: { at: number; id: StreakRewardId; name: string; desc: string }[] = [
   { at: 3, id: 'tournee', name: 'Tournée générale', desc: '+50 % de clients pendant 24 h.' },
-  { at: 5, id: 'garde', name: 'Garde du corps', desc: 'Le prochain voleur (hors boss) est mis KO sans combat.' },
+  { at: 5, id: 'rabatteur', name: 'Rabatteur', desc: 'Il harangue la foule : le stand ne ferme plus, les clients arrivent sans arrêt et attendent sans s’impatienter. Il s’en va dès que tu perds face à un voleur.' },
   { at: 7, id: 'billets', name: 'Pluie de billets', desc: 'Récompenses ×2 jusqu’à la fin de la série.' },
   { at: 10, id: 'bombe', name: 'Bombe atomique au fumé', desc: 'Atomise la place des fêtes. Fin de la partie.' },
 ];
@@ -516,13 +518,6 @@ export function spawnThief(s: State): Thief | null {
     target: boss ? 'cash' : targets[Math.floor(Math.random() * targets.length)], time: THIEF_TIME, max: THIEF_TIME, ...(boss ? { boss } : {}),
   };
   s.thief = t;
-  // Le garde du corps s'occupe des voleurs ordinaires (les boss lui font peur)
-  if (s.bodyguard && !boss) {
-    s.bodyguard = false;
-    say(s, `Ton garde du corps met ${t.name} KO avant même qu’il approche !`, 'good');
-    win(s, t, false);
-    return null;
-  }
   say(s, boss ? `BOSS : ${t.name} débarque sur la place !` : `Un voleur approche : ${t.name} (niv. ${t.level}) vise ${TARGET_LABEL[t.target]} !`, 'bad');
   return t;
 }
@@ -544,6 +539,7 @@ function breakStreak(s: State) {
   if (s.streak >= 2) say(s, `Série de ${s.streak} victoires perdue !`, 'bad');
   s.streak = 0;
   s.billets = false;
+  if (s.rabatteur) { s.rabatteur = false; say(s, 'Le rabatteur plie bagage : les clients reprennent leur rythme normal.', 'bad'); }
 }
 
 function theft(s: State) {
@@ -572,7 +568,7 @@ function win(s: State, t: Thief, paid = true): number {
   for (const r of STREAK_REWARDS) {
     if (r.at !== s.streak) continue;
     if (r.id === 'tournee') s.tourneeUntil = s.clock + 24;
-    if (r.id === 'garde') s.bodyguard = true;
+    if (r.id === 'rabatteur') s.rabatteur = true;
     if (r.id === 'billets') s.billets = true;
     if (r.id === 'bombe') s.nukeReady = true;
     say(s, `Série de ${r.at} : ${r.name} ! ${r.desc}`, 'good');
@@ -767,13 +763,14 @@ export function step(s: State, dh: number) {
   // Clients
   if (isOpen(s)) {
     const peak = (hour >= 12 && hour < 14) || (hour >= 19 && hour < 21) ? 1.6 : 1;
-    const arrivals = 1.3 * (0.5 + s.rep / 5) * (s.upg.totem ? 1.4 : 1) * peak * (s.clock < s.tourneeUntil ? 1.5 : 1);
+    const arrivals = 1.3 * (0.5 + s.rep / 5) * (s.upg.totem ? 1.4 : 1) * peak * (s.clock < s.tourneeUntil ? 1.5 : 1) * (s.rabatteur ? RABATTEUR_RUSH : 1);
     if (s.customers.length < 6 && Math.random() < arrivals * dh) {
       const max = s.upg.word ? 4.5 : 3.5;
       s.customers.push({ id: s.nextId++, product: pickProduct(), patience: max, max });
     }
   }
   for (const c of [...s.customers]) {
+    if (s.rabatteur) { c.patience = c.max; continue; } // le rabatteur les fait patienter
     c.patience -= dh;
     if (c.patience <= 0) {
       s.customers.splice(s.customers.indexOf(c), 1);
@@ -785,7 +782,7 @@ export function step(s: State, dh: number) {
 
   // Fermeture du stand
   if (prevHour < 22 && hour >= 22 && isPrep(s)) say(s, 'Fin de la préparation : demain, le stand ouvre à 11 h. Aie des pièces prêtes !', 'info');
-  else if (prevHour < 22 && hour >= 22) {
+  else if (prevHour < 22 && hour >= 22 && !s.rabatteur) {
     say(s, `Fin du jour ${dayOf(s)} : +${s.dayEarned} € encaissés.`, 'info');
     s.dayEarned = 0;
     s.customers = [];

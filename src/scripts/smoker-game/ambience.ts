@@ -2,27 +2,33 @@
 // manège tourne, grésillement de la viande quand le couvercle du fumoir est ouvert.
 // Les fichiers (public/sounds) ne sont chargés qu'au premier geste du joueur (règle des navigateurs).
 
-export type BedId = 'foule' | 'fete' | 'calme';
+import { getVolume, onVolume } from './volume';
+
+export type BedId = 'foule' | 'fete' | 'calme' | 'rabatteur';
 export interface AmbienceInput {
   open: boolean;      // stand ouvert : la fête bat son plein, le manège tourne
   mode: string;       // 'square' (place), 'dojo', 'brawl', 'fair', 'nuke'
   paused: boolean;    // jeu en pause (écran d'accueil, menus)
   sizzle: boolean;    // couvercle ouvert avec de la viande sur la grille
   muted: boolean;
+  rabatteur?: boolean; // récompense de série : le rabatteur harangue la foule en continu
 }
 
 /** Volume visé de chaque couche, selon la situation (fonction pure, testée). */
 export function ambienceTargets(i: AmbienceInput) {
-  const duck = i.muted || i.mode === 'nuke' ? 0 : i.mode === 'square' ? (i.paused ? 0.55 : 1) : 0.18;
+  // Ambiance de la place uniquement : coupée au dojo, en combat, au chamboule-tout et pendant la bombe
+  const duck = i.muted || i.mode !== 'square' ? 0 : i.paused ? 0.55 : 1;
   return {
     beds: {
       foule: (i.open ? 0.55 : 0.12) * duck,
       fete: (i.open ? 0.3 : 0) * duck,
       calme: (i.open ? 0 : 0.5) * duck,
+      rabatteur: (i.rabatteur ? 0.6 : 0) * duck,
     } as Record<BedId, number>,
     sizzle: i.sizzle && i.mode === 'square' && !i.muted ? 0.55 : 0,
     // Le forain n'annonce que pendant que le manège tourne, sur la place, jeu en marche
-    announcer: i.open && i.mode === 'square' && !i.paused && !i.muted,
+    // (pas d'annonce du forain pendant que le rabatteur crie : on ne les entendrait pas l'un l'autre)
+    announcer: i.open && i.mode === 'square' && !i.paused && !i.muted && !i.rabatteur,
   };
 }
 
@@ -34,6 +40,8 @@ const FILES = {
   forain1: 'forain-1.mp3',
   forain2: 'forain-2.mp3',
   forain3: 'forain-3.mp3',
+  caisse: 'caisse.mp3',
+  rabatteur: 'rabatteur.mp3',
 } as const;
 type FileId = keyof typeof FILES;
 const VOICES: FileId[] = ['forain1', 'forain2', 'forain3'];
@@ -49,6 +57,7 @@ export class Ambience {
   private lastVoice: FileId | null = null;
   private voicePlaying = false;
   private started = false;
+  private lastCash = -1;
 
   /** À appeler depuis un geste du joueur (clic, touche) : crée le contexte audio et charge les sons. */
   start() {
@@ -64,7 +73,8 @@ export class Ambience {
     this.voiceGain = ctx.createGain();
     this.voiceGain.gain.value = 0.5;
     this.voiceGain.connect(this.master);
-    this.master.gain.setTargetAtTime(1, ctx.currentTime, 1.2); // arrivée en douceur
+    this.master.gain.setTargetAtTime(getVolume(), ctx.currentTime, 1.2); // arrivée en douceur
+    onVolume((v) => this.master.gain.setTargetAtTime(v, ctx.currentTime, 0.05));
     void ctx.resume();
     document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else void ctx.resume(); });
     for (const id of Object.keys(FILES) as FileId[]) void this.load(id);
@@ -75,7 +85,7 @@ export class Ambience {
       const res = await fetch(BASE + FILES[id]);
       const buf = await this.ctx!.decodeAudioData(await res.arrayBuffer());
       this.buffers[id] = buf;
-      if (id === 'foule' || id === 'fete' || id === 'calme' || id === 'sizzle') this.loop(id, buf);
+      if (id === 'foule' || id === 'fete' || id === 'calme' || id === 'rabatteur' || id === 'sizzle') this.loop(id, buf);
     } catch { /* son manquant ou navigateur sans décodeur : le jeu reste muet, sans erreur */ }
   }
 
@@ -115,6 +125,22 @@ export class Ambience {
     src.start();
   }
 
+  /** Bruit de caisse : un produit vient d'être vendu (seulement sur la place, son activé). */
+  cash(input: Pick<AmbienceInput, 'mode' | 'muted'>) {
+    const ctx = this.ctx;
+    const buf = this.buffers.caisse;
+    if (!ctx || !buf || ctx.state !== 'running' || input.muted || input.mode !== 'square') return;
+    if (ctx.currentTime - this.lastCash < 0.25) return; // deux ventes d'un coup : un seul « ding »
+    this.lastCash = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = 0.96 + Math.random() * 0.08; // jamais tout à fait le même
+    const g = ctx.createGain();
+    g.gain.value = 0.55;
+    src.connect(g).connect(this.master);
+    src.start();
+  }
+
   /** Chaque image : règle les volumes en fondu et déclenche les annonces du forain. */
   update(dt: number, input: AmbienceInput) {
     const ctx = this.ctx;
@@ -123,11 +149,11 @@ export class Ambience {
     const now = ctx.currentTime;
     for (const [id, g] of this.layers) {
       let v = id === 'sizzle' ? t.sizzle : t.beds[id];
-      if (id !== 'sizzle' && this.voicePlaying) v *= 0.7; // la foule baisse un peu quand le forain parle
-      g.gain.setTargetAtTime(v, now, input.muted ? 0.05 : id === 'sizzle' ? 0.12 : 0.8);
+      if (id !== 'sizzle' && id !== 'rabatteur' && this.voicePlaying) v *= 0.7; // la foule baisse un peu quand le forain parle
+      g.gain.setTargetAtTime(v, now, input.muted || input.mode !== 'square' ? 0.08 : id === 'sizzle' ? 0.12 : 0.8);
     }
     // Son coupé : le forain se tait aussi, tout de suite
-    this.voiceGain.gain.setTargetAtTime(input.muted || input.mode === 'nuke' ? 0 : 0.5, now, 0.05);
+    this.voiceGain.gain.setTargetAtTime(input.muted || input.mode !== 'square' ? 0 : 0.5, now, 0.05);
     if (!t.announcer) return;
     this.nextVoice -= dt;
     if (this.nextVoice <= 0 && !this.voicePlaying) {

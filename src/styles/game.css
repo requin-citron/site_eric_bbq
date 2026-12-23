@@ -780,6 +780,12 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 }
 
 .gd-switch { display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); cursor: pointer; font-size: .9rem; }
+/* Son : interrupteur + glissière de volume sur la même ligne */
+.gd-sound { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.gd-volume { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; }
+.gd-volume input { flex: 1; accent-color: var(--accent); cursor: pointer; }
+.gd-volume input:disabled { opacity: .35; cursor: not-allowed; }
+.gd-volume output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .85rem; }
 .gd-switch input { width: 18px; height: 18px; accent-color: var(--accent); }
 .gd-switch:has(input:checked) { border-color: var(--accent); }
 

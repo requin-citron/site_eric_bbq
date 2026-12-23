@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BALL_R, CAN_H, CAN_R, STACK, resolveThrow } from './fair-rules';
 import { makeFigure } from './decor';
 
+import { getVolume } from './volume';
 const MUTE_KEY = 'dojo-muted';
 /** Plateau sur lequel repose la pyramide. */
 const PLATE = { y: 1.0, z: -3.2, halfW: 0.55, halfD: 0.3 };
@@ -381,7 +382,7 @@ export class Fair {
     const ctx = (this.audio ??= new AC());
     void ctx.resume();
     const t = ctx.currentTime;
-    const out = ctx.createGain(); out.gain.value = 0.45 * vol; out.connect(ctx.destination);
+    const out = ctx.createGain(); out.gain.value = 0.45 * vol * getVolume(); out.connect(ctx.destination);
     const tone = (f: number, at: number, dur: number, v: number, type: OscillatorType = 'sine') => {
       const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
       const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);

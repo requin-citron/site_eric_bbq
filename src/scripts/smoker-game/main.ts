@@ -10,6 +10,7 @@ import { setupDojo } from './dojo-ui';
 import { setupTutorial } from './tutorial';
 import { setupFair } from './fair-ui';
 import { Ambience } from './ambience';
+import { getVolume, setVolume } from './volume';
 import { BOSSES, BOSS_POWER_BONUS, COMBAT, INSTA, buyInsta, callThief, canCallThief, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { DEFAULT_KEY, SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
@@ -180,7 +181,15 @@ function start(root: HTMLElement) {
     setSheet(sheet === b.dataset.msheet ? null : (b.dataset.msheet as 'grid' | 'stand'));
   }));
 
-  $<HTMLInputElement>('[data-sound]').addEventListener('change', (e) => dojo.setMuted(!(e.target as HTMLInputElement).checked));
+  $<HTMLInputElement>('[data-sound]').addEventListener('change', (e) => { dojo.setMuted(!(e.target as HTMLInputElement).checked); syncVolumeUi(); });
+  // Volume général : glissière à côté de « Son activé »
+  const volumeInput = $<HTMLInputElement>('[data-volume]');
+  const syncVolumeUi = () => {
+    volumeInput.value = String(Math.round(getVolume() * 100));
+    volumeInput.disabled = dojo.isMuted();
+    set(field('volumeOut'), `${Math.round(getVolume() * 100)} %`);
+  };
+  volumeInput.addEventListener('input', () => { setVolume(Number(volumeInput.value) / 100); syncVolumeUi(); });
 
   // Le clapet se règle en faisant glisser la manette sur le foyer (3D)
   scene.onVent = (v) => { setVent(s, v); refresh(true); };
@@ -258,6 +267,7 @@ function start(root: HTMLElement) {
   }
   function renderSettings() {
     $<HTMLInputElement>('[data-sound]').checked = !dojo.isMuted();
+    syncVolumeUi();
     field('tutoP2').hidden = !inPhase2(s);
     syncQualityUi();
     set(field('historyCount'), `${history.length} point${history.length > 1 ? 's' : ''} de retour enregistré${history.length > 1 ? 's' : ''}`);
@@ -464,11 +474,11 @@ function start(root: HTMLElement) {
     if (!ks.hidden) {
       set(field('ksCount'), String(s.streak));
       set(field('ksBest'), `record ${s.bestStreak}`);
-      const ICONS: Record<string, string> = { tournee: '🍻', garde: '🛡️', billets: '💸', bombe: '☢️' };
+      const ICONS: Record<string, string> = { tournee: '🍻', rabatteur: '📣', billets: '💸', bombe: '☢️' };
       const next = STREAK_REWARDS.find((r) => r.at > s.streak);
-      rebuild('ks', `${s.streak}|${s.nukeReady}|${s.bodyguard}|${s.billets}|${s.clock < s.tourneeUntil}`, $('[data-ks-list]'), () => [...STREAK_REWARDS].reverse().map((r) => {
+      rebuild('ks', `${s.streak}|${s.nukeReady}|${s.rabatteur}|${s.billets}|${s.clock < s.tourneeUntil}`, $('[data-ks-list]'), () => [...STREAK_REWARDS].reverse().map((r) => {
         const got = s.streak >= r.at || (r.id === 'bombe' && s.nukeReady);
-        const active = (r.id === 'tournee' && s.clock < s.tourneeUntil) || (r.id === 'garde' && s.bodyguard) || (r.id === 'billets' && s.billets);
+        const active = (r.id === 'tournee' && s.clock < s.tourneeUntil) || (r.id === 'rabatteur' && s.rabatteur) || (r.id === 'billets' && s.billets);
         const isNext = next?.id === r.id;
         const left = r.at - s.streak;
         const pct = Math.min(100, (s.streak / r.at) * 100);
@@ -547,7 +557,7 @@ function start(root: HTMLElement) {
     stree.hidden = treeTab !== 'streak';
     if (stree.closest('dialog')!.open && treeTab === 'streak') {
       const boss = nextBoss(s);
-      rebuild('streakTree', `${s.streak}|${s.bestStreak}|${s.nukeReady}|${s.bodyguard}|${s.billets}|${s.clock < s.tourneeUntil}|${s.insta}|${!!s.thief}`, stree, () => `
+      rebuild('streakTree', `${s.streak}|${s.bestStreak}|${s.nukeReady}|${s.rabatteur}|${s.billets}|${s.clock < s.tourneeUntil}|${s.insta}|${!!s.thief}`, stree, () => `
         <div class="tree-node insta-node" data-state="${s.insta ? 'owned' : 'available'}">
           <span class="tree-tier" aria-hidden="true">${s.insta ? '✓' : '★'}</span>
           <div class="tree-body"><strong>${INSTA.name}</strong><p>${INSTA.desc}</p>
@@ -559,7 +569,7 @@ function start(root: HTMLElement) {
         <p class="streak-now">🔥 Série actuelle : <strong>${s.streak}</strong> · record : <strong>${s.bestStreak}</strong>${boss ? ` · prochain adversaire : <strong class="is-boss">${BOSSES[boss].name}</strong>` : ''}</p>
         <ol class="streak-track">${STREAK_REWARDS.map((r) => {
           const got = s.streak >= r.at || (r.id === 'bombe' && s.nukeReady);
-          const active = (r.id === 'tournee' && s.clock < s.tourneeUntil) || (r.id === 'garde' && s.bodyguard) || (r.id === 'billets' && s.billets) || (r.id === 'bombe' && s.nukeReady);
+          const active = (r.id === 'tournee' && s.clock < s.tourneeUntil) || (r.id === 'rabatteur' && s.rabatteur) || (r.id === 'billets' && s.billets) || (r.id === 'bombe' && s.nukeReady);
           return `<li class="tree-node" data-state="${got ? 'owned' : 'locked'}">
             <span class="tree-tier" aria-hidden="true">${r.id === 'bombe' ? '☢' : r.at}</span>
             <div class="tree-body"><strong>${r.name}</strong><p>${r.desc}</p>
@@ -754,6 +764,7 @@ function start(root: HTMLElement) {
   // Ambiance sonore : démarre au premier geste du joueur (les navigateurs l'exigent)
   const ambience = new Ambience();
   const wakeSound = () => ambience.start();
+  let soldSeen = s.served; // ventes déjà comptées (pour le bruit de caisse)
   for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, wakeSound, { capture: true, passive: true });
 
   let prev = performance.now();
@@ -785,9 +796,13 @@ function start(root: HTMLElement) {
     flushMessages();
     refresh();
     scene.update(s, dt, now / 1000, speed);
+    // Une vente (par toi ou par le serveur) : ding de la caisse
+    if (s.served > soldSeen) ambience.cash({ mode: scene.mode, muted: dojo.isMuted() });
+    soldSeen = s.served;
     ambience.update(dt, {
       open: isOpen(s), mode: scene.mode, paused: speed === 0, muted: dojo.isMuted(),
       sizzle: s.lid && s.slots.some(Boolean),
+      rabatteur: s.rabatteur,
     });
     requestAnimationFrame(frame);
   }

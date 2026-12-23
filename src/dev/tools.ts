@@ -211,7 +211,7 @@ export const SECTIONS: Section[] = [
       edit('Série à 7 (boss 1 au prochain)', (s) => { unlockAll(s, true); s.phase2Seen = true; s.streak = 7; s.bestStreak = Math.max(s.bestStreak, 7); s.thief = null; s.nextThief = s.clock + 0.05; }),
       edit('Série à 9 (U.R.S.S.A.F. au prochain)', (s) => { unlockAll(s, true); s.phase2Seen = true; s.streak = 9; s.bestStreak = Math.max(s.bestStreak, 9); s.thief = null; s.nextThief = s.clock + 0.05; }),
       edit('Bombe prête', (s) => { unlockAll(s, true); s.phase2Seen = true; s.nukeReady = true; s.streak = 10; s.bestStreak = 10; }),
-      edit('Garde du corps disponible', (s) => { s.bodyguard = true; }),
+      edit('Rabatteur sur la place', (s) => { s.rabatteur = true; }),
       { kind: 'toggle', label: 'Story Insta (appeler un voleur)', get: (s) => s.insta, set: (s, v) => { s.insta = v; } },
       edit('Appeler un voleur', (s) => { s.insta = true; unlockAll(s, true); s.phase2Seen = true; G.callThief(s); }),
     ],

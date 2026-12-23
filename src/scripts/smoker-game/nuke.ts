@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { reducedMotion } from './motion';
 import { Cloud } from './particles';
 
+import { getVolume } from './volume';
 const MUTE_KEY = 'dojo-muted';
 
 interface Flung { o: THREE.Object3D; v: THREE.Vector3; spin: THREE.Vector3; at: number; done: boolean }
@@ -101,7 +102,7 @@ export class Nuke {
     const ctx = new AC();
     this.audio = ctx;
     const t0 = ctx.currentTime + 0.05;
-    const out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination);
+    const out = ctx.createGain(); out.gain.value = 0.5 * getVolume(); out.connect(ctx.destination);
     // Sirène
     const siren = ctx.createOscillator(); siren.type = 'sawtooth';
     const sg = ctx.createGain(); sg.gain.setValueAtTime(0.0001, t0); sg.gain.exponentialRampToValueAtTime(0.12, t0 + 0.3); sg.gain.setValueAtTime(0.12, t0 + 1.8); sg.gain.exponentialRampToValueAtTime(0.0001, t0 + 2);

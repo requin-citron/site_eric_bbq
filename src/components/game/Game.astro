@@ -298,8 +298,13 @@ const { saveKey } = Astro.props;
         <button type="button" class="btn btn-ghost btn-sm" data-act="new-game">Nouvelle partie</button>
       </section>
       <section class="gd-sec">
-        <h3>Son <small>musique du dojo, bruitages du chamboule-tout et de la bombe</small></h3>
-        <label class="gd-switch"><input type="checkbox" data-sound /> Son activé</label>
+        <h3>Son <small>ambiance de la place, musique du dojo, bruitages du chamboule-tout et de la bombe</small></h3>
+        <div class="gd-sound">
+          <label class="gd-switch"><input type="checkbox" data-sound /> Son activé</label>
+          <label class="gd-volume"><span aria-hidden="true">🔈</span>
+            <input type="range" min="0" max="100" step="5" data-volume aria-label="Volume" />
+            <output data-f="volumeOut">80 %</output></label>
+        </div>
       </section>
       <section class="gd-sec">
         <h3>Tutoriel <small>la visite guidée, affichée une seule fois : la revoir ici</small></h3>

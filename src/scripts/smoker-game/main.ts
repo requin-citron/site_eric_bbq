@@ -448,13 +448,6 @@ function start(root: HTMLElement) {
     const alertBox = $('[data-thief]');
     alertBox.hidden = !th || dojo.isOpen() || fair.isOpen() || scene.mode === 'nuke';
     alertBox.classList.toggle('is-boss', !!th?.boss);
-    // Série de victoires (phase 2)
-    field('streak').hidden = !inPhase2(s);
-    if (inPhase2(s)) {
-      const next = STREAK_REWARDS.find((r) => r.at > s.streak);
-      set(field('streak'), `🔥 ${s.streak}${next ? ` / ${next.at}` : ''}`);
-      field('streak').title = `Série de victoires : ${s.streak} (record ${s.bestStreak})${next ? `. Prochaine récompense à ${next.at} : ${next.name}` : ''}`;
-    }
     field('nukeBtn').hidden = !s.nukeReady || s.nuked;
     // Story Insta : bouton pour appeler un voleur (désactivé tant qu'un voleur est déjà là)
     for (const name of ['callBtn', 'ksCall']) {
@@ -525,14 +518,19 @@ function start(root: HTMLElement) {
           <button type="button" class="btn btn-primary btn-sm" data-act="buy-logs" data-arg="${i}" data-cost="${p.cost}">Acheter · ${p.cost} €</button></li>`).join('')}
         </ul>
         <h3>Viande crue <small>elle part au frigo, tu la poses ensuite sur la grille</small></h3>
-        <ul class="gd-list">${PRODUCT_IDS.map((id) => {
+        <ul class="gd-list gd-meat">
+          <li class="gd-meat-head" aria-hidden="true"><div></div><span class="gd-col">Frigo</span><span class="gd-col">Au chaud</span><span class="gd-col-btn"></span></li>${PRODUCT_IDS.map((id) => {
           const p = PRODUCTS[id];
           return `<li><div><strong>${p.name}</strong><span>À cœur ${p.target} °C${p.stall ? ' · plateau vers 65 °C' : ''} · se vend jusqu’à ~${Math.round(p.price * 1.2)} €</span></div>
-            <span class="gd-stock">×<span data-s="fridge-${id}"></span></span>
+            <span class="gd-stock gd-col" title="Frigo">×<span data-s="fridge-${id}"></span></span>
+            <span class="gd-stock gd-col gd-warm" title="Au chaud">×<span data-s="warm-${id}"></span></span>
             <button type="button" class="btn btn-primary btn-sm" data-act="buy-meat" data-arg="${id}" data-cost="${p.cost}">+1 · ${p.cost} €</button></li>`;
         }).join('')}</ul>`);
       set(shop.querySelector('[data-s="logs"]'), String(s.logs));
-      for (const id of PRODUCT_IDS) set(shop.querySelector(`[data-s="fridge-${id}"]`), String(s.fridge[id]));
+      for (const id of PRODUCT_IDS) {
+        set(shop.querySelector(`[data-s="fridge-${id}"]`), String(s.fridge[id]));
+        set(shop.querySelector(`[data-s="warm-${id}"]`), String(s.stock.filter((x) => x.product === id).length));
+      }
       shop.querySelectorAll<HTMLButtonElement>('[data-cost]').forEach((b) => { b.disabled = s.money < Number(b.dataset.cost); });
     }
     const tree = $('[data-tree]');

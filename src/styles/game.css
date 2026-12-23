@@ -241,6 +241,21 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gd-list span { font-size: .8rem; color: var(--muted); }
 .gd-stock { font-family: var(--font-label); font-size: .95rem !important; color: var(--ink) !important; }
 .gd-list .btn { flex: none; min-width: 104px; justify-content: center; }
+/* Viande crue : colonnes Frigo / Au chaud */
+.gd-meat .gd-col { flex: none; width: 58px; text-align: center; }
+.gd-meat .gd-col-btn { flex: none; width: 104px; }
+.gd-meat-head { padding: 0 0 4px !important; }
+.gd-meat-head .gd-col { font-family: var(--font-label); font-size: .62rem !important; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.gd-meat .gd-warm { color: var(--accent) !important; }
+.gd-meat .gd-col span { font-size: inherit; color: inherit; }
+@media (max-width: 760px) {
+  /* Téléphone : nom sur toute la largeur, puis Frigo / Au chaud / bouton sur une ligne */
+  .gd-meat li { display: grid !important; grid-template-columns: 1fr 1fr auto; gap: 6px 10px; }
+  .gd-meat li > div { grid-column: 1 / -1; }
+  .gd-meat .gd-col { width: auto; text-align: left; }
+  .gd-meat li.gd-meat-head { display: none !important; }
+  .gd-meat .gd-col::before { content: attr(title); display: block; font-family: var(--font-label); font-size: .58rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+}
 .gd-foot { margin: 0; padding: 10px 20px; border-top: 1px solid var(--line); font-size: .8rem; color: var(--muted); }
 
 /* Arbre : 3 branches côte à côte, paliers reliés de haut en bas */
@@ -491,7 +506,6 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gt-actions .btn small { margin-left: 6px; font-size: .7em; opacity: .75; text-transform: none; letter-spacing: 0; }
 
 /* ---------- Série de victoires, boss, bombe ---------- */
-.game-streak { font-family: var(--font-label); font-size: .85rem; color: #ffb38a; letter-spacing: .04em; }
 .game-thief.is-boss { border-color: #ffc93d; box-shadow: 0 0 0 3px rgba(255, 201, 61, .3), 0 10px 30px rgba(0,0,0,.6); background: rgba(20, 14, 4, .94); }
 .game-thief.is-boss .gt-title em { color: #ffc93d; }
 .hud-title span.is-boss { color: #ffc93d; }

@@ -423,15 +423,18 @@ function start(root: HTMLElement) {
     set(field('stockTotal'), s.stock.length ? `${s.stock.length} pièce${s.stock.length > 1 ? 's' : ''}` : '');
     rebuild('stock', JSON.stringify(tiles), stockEl, () => tiles.map(({ id, pieces, wanted }) => {
       const state = !pieces.length ? (wanted ? 'missing' : 'empty') : wanted ? 'wanted' : 'ok';
-      const shown = pieces.slice(0, 6);
-      const pips = shown.map((n) => `<i data-stars="${n}"></i>`).join('') + (pieces.length > shown.length ? `<em>+${pieces.length - shown.length}</em>` : '');
+      // Trois lignes : combien de pièces à 3, 2 et 1 étoile(s)
+      const rows = [3, 2, 1].map((n) => {
+        const k = pieces.filter((x) => x === n).length;
+        return `<span class="gp-tile-row" data-stars="${n}"${k ? '' : ' data-zero'}><b>${'★'.repeat(n)}</b><span>${k}</span></span>`;
+      }).join('');
       const tip = `${PRODUCTS[id].name} : ${pieces.length || 'aucune'} au chaud`
         + (pieces.length ? ` (${[3, 2, 1].map((n) => [n, pieces.filter((x) => x === n).length]).filter(([, k]) => k).map(([n, k]) => `${k}× ${'★'.repeat(n)}`).join(', ')})` : '')
         + (wanted ? ` · ${wanted} client${wanted > 1 ? 's' : ''} en attente` : '');
       return `<li class="gp-tile" data-state="${state}" title="${tip}">
         <span class="gp-tile-name">${PRODUCTS[id].short}</span>
         <span class="gp-tile-n">${pieces.length}</span>
-        <span class="gp-tile-pips">${pips}</span>
+        <span class="gp-tile-rows">${rows}</span>
         ${wanted ? `<span class="gp-tile-want">${wanted}</span>` : ''}
       </li>`;
     }).join(''));

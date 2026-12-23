@@ -1,5 +1,6 @@
 // Tutoriel guidé : un projecteur sur un élément (interface ou objet 3D) et une carte d'explication.
-// Phase 1 : le fumoir. Phase 2 : voleurs, dojo, série. Affiché une fois par session, rejouable dans Réglages.
+// Phase 1 : le fumoir. Phase 2 : voleurs, dojo, série. Affiché une seule fois (mémorisé dans le navigateur),
+// rejouable à volonté depuis Réglages.
 import { BOSSES, STREAK_REWARDS, INSTA } from './game';
 import type { SmokerScene } from './scene';
 
@@ -11,9 +12,10 @@ export interface TutoStep {
 }
 
 export type TutoId = 'base' | 'phase2';
-const SESSION_KEY = (id: TutoId) => `low-slow-tuto-${id}`;
-export const tutoSeen = (id: TutoId) => { try { return sessionStorage.getItem(SESSION_KEY(id)) === '1'; } catch { return false; } };
-const markSeen = (id: TutoId) => { try { sessionStorage.setItem(SESSION_KEY(id), '1'); } catch { /* sans importance */ } };
+const SEEN_KEY = (id: TutoId) => `low-slow-tuto-${id}`;
+/** Le tuto a-t-il déjà été vu sur ce navigateur ? (localStorage : survit aux rechargements et aux nouvelles parties) */
+export const tutoSeen = (id: TutoId) => { try { return localStorage.getItem(SEEN_KEY(id)) === '1'; } catch { return false; } };
+const markSeen = (id: TutoId) => { try { localStorage.setItem(SEEN_KEY(id), '1'); } catch { /* sans importance */ } };
 
 export const TUTO_BASE: TutoStep[] = [
   { title: 'Bienvenue au fumoir', text: 'Tu reprends le smoker d’Éric pour la fête du village. Une minute de visite, et tu sais tout. <em>Le temps est en pause pendant le tuto.</em>' },
@@ -161,7 +163,7 @@ export function setupTutorial(host: TutoHost) {
 
   return {
     start,
-    /** Lance le tuto s'il n'a pas encore été vu pendant cette session. */
+    /** Lance le tuto s'il n'a encore jamais été vu sur ce navigateur. */
     maybe(which: TutoId) { if (!tutoSeen(which)) start(which); },
     isOpen: () => open,
   };

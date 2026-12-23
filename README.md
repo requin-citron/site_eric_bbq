@@ -92,7 +92,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 
 - **Phase 1** : tenir le feu du fumoir (bûches, clapet, couvercle), cuire, servir, débloquer l’arbre de compétences puis une équipe automatique. Tout se fait directement en 3D ; le bouton **? Aide** (touche `H`) liste gestes et raccourcis.
 - **Phase 2** (parodie, une fois l’arbre complété) : voleurs, dojo (jeu de rythme), série de victoires, 3 boss, bombe de fin de partie. Le chamboule-tout est ouvert dans les deux phases.
-- **Tutos guidés** : celui du fumoir et celui de la phase 2, affichés une fois par session (par onglet), rejouables dans ⚙ Réglages.
+- **Tutos guidés** : celui du fumoir et celui de la phase 2, affichés une seule fois (mémorisé dans le navigateur), rejouables à volonté dans ⚙ Réglages.
 - **Réglages** : nouvelle partie, son, qualité graphique, tutos, remonter le temps.
 - **Téléphone** : tout tient sur un écran ; la grille et le stand s’ouvrent en tiroirs.
 - **Accessibilité** : avec le réglage système « réduire les animations », pas de secousses ni de flashs plein écran.
@@ -106,7 +106,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 | `low-slow-tycoon-quality`    | Qualité graphique choisie                       |
 | `dojo-muted`                 | Son coupé ou non (tout le jeu)                  |
 | `vent-hint-done`             | Manette du clapet déjà utilisée (fin de l’indice qui clignote) |
-| `low-slow-tuto-base`, `low-slow-tuto-phase2` | Tutos déjà vus dans cette session (sessionStorage) |
+| `low-slow-tuto-base`, `low-slow-tuto-phase2` | Tutos déjà vus (localStorage) : ils ne se relancent plus tout seuls |
 
 ## Où modifier quoi
 

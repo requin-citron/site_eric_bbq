@@ -74,6 +74,8 @@ export class SmokerScene {
   private totem: THREE.Group;
   private meats = new Map<number, { mesh: THREE.Group; mats: THREE.MeshStandardMaterial[] }>();
   private walkers = new Map<number, Walker>();
+  /** Horloge du monde : avance au rythme du multiplicateur de temps (×1, ×2, ×4 ; arrêtée en pause). */
+  private worldT = 0;
   private puffs: Puff[] = [];
   private puffTimer = 0;
   private woodpile = new THREE.Group();
@@ -895,7 +897,16 @@ export class SmokerScene {
 
   /* ---------- Mise à jour ---------- */
 
-  update(s: State, dt: number, t: number) {
+  /**
+   * `timeScale` : multiplicateur de temps du jeu (0 = pause). Les passants, le manège, les clients et le voleur
+   * vivent au rythme du jeu ; le feu, la fumée et l'interface restent en temps réel.
+   */
+  update(s: State, dt: number, t: number, timeScale = 1) {
+    // Pendant une cinématique (bagarre, bombe, chamboule-tout) le jeu est en pause, mais la place doit rester vivante
+    if (this.mode !== 'square') timeScale = 1;
+    const wdt = dt * timeScale;
+    this.worldT += wdt;
+    const wt = this.worldT;
     if (this.mode === 'dojo' && this.dojo) {
       this.dojo.update(dt);
       this.composer.render();
@@ -913,14 +924,14 @@ export class SmokerScene {
       this.composer.render();
       return;
     }
-    this.updateThief(s, dt, t);
+    this.updateThief(s, wdt, wt);
     // La fête : le manège tourne et la foule est là tant que le stand est ouvert.
     this.totem.visible = s.upg.totem;
     this.staff.forEach((m, i) => {
       m.g.visible = s.upg[m.id];
       m.g.rotation.y = m.baseRot + Math.sin(t * 0.7 + i * 2) * 0.35; // ils jettent un œil autour d'eux
     });
-    this.decor.update(dt, t, isOpen(s));
+    this.decor.update(wdt, wt, isOpen(s));
 
     // Feu
     const I = s.intensity;
@@ -1045,12 +1056,12 @@ export class SmokerScene {
       const dist = d.length();
       const speed = w.leaving ? 2.2 : 1.8;
       if (dist > 0.03) {
-        g.position.addScaledVector(d.normalize(), Math.min(dist, speed * dt));
+        g.position.addScaledVector(d.normalize(), Math.min(dist, speed * wdt));
         g.rotation.y = Math.atan2(d.x, d.z);
-        g.position.y = Math.abs(Math.sin(t * 9 + w.phase)) * 0.05;
+        g.position.y = Math.abs(Math.sin(wt * 9 + w.phase)) * 0.05;
       } else {
         g.position.y = 0;
-        g.rotation.y += (-Math.PI / 2 - g.rotation.y) * Math.min(1, dt * 4); // face au stand
+        g.rotation.y += (-Math.PI / 2 - g.rotation.y) * Math.min(1, wdt * 4); // face au stand
       }
       if (w.leaving && dist < 0.1) {
         this.scene.remove(g);

@@ -64,7 +64,7 @@ function start(root: HTMLElement) {
     pause: () => { const v = speed; setSpeed(0); return v; },
     resume: (v) => setSpeed(v),
   });
-  /** Le bon tuto au bon moment : phase 2 si on y est, sinon le fumoir (une fois par session). */
+  /** Le bon tuto au bon moment : phase 2 si on y est, sinon le fumoir (une seule fois, puis via Réglages). */
   // (pas d'ouverture automatique sur le banc de test /dev/ : il se relance depuis Réglages)
   const autoTuto = () => { if (!saveKey || saveKey === DEFAULT_KEY) setTimeout(() => tuto.maybe(inPhase2(s) && s.phase2Seen ? 'phase2' : 'base'), 350); };
 
@@ -141,7 +141,7 @@ function start(root: HTMLElement) {
         $('[data-phase2]').hidden = true;
         save(s, history, saveKey);
         setSpeed(lastSpeed || 1);
-        setTimeout(() => tuto.start('phase2'), 350); // première entrée en phase 2 : on explique toujours
+        setTimeout(() => tuto.maybe('phase2'), 350); // première entrée en phase 2 (s'il n'a jamais été vu)
         break;
       case 'new-game':
         if (!s.over && history.length > 1 && !confirm('Effacer la partie en cours et recommencer à zéro ?')) break;
@@ -739,7 +739,7 @@ function start(root: HTMLElement) {
     }
     flushMessages();
     refresh();
-    scene.update(s, dt, now / 1000);
+    scene.update(s, dt, now / 1000, speed);
     requestAnimationFrame(frame);
   }
   refresh(true);

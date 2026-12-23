@@ -1,5 +1,5 @@
 // Chamboule-tout : l'écran (mise, visée, jauge de puissance, résultat). 3D : fair.ts · règles : fair-rules.ts
-import { fairBet, fairSettle, type State } from './game';
+import { FAIR_CHEAT, fairBet, fairCheat, fairSettle, type State } from './game';
 import { BALLS, BETS, GAUGE_PERIOD, MIN_POWER, PAYOUT, STACK, SWEET, payout, swayAt, throwError } from './fair-rules';
 import type { SmokerScene } from './scene';
 
@@ -51,7 +51,8 @@ export function setupFair(host: FairHost) {
     open = true;
     prevSpeed = host.pause();
     teleport(() => {
-      host.scene.setMode('fair');
+      host.scene.setMode('fair'); // crée le stand 3D à la première visite
+      fair().setSecretUsed(host.state().fair.cheat);
       host.root.classList.add('is-fair');
       box.hidden = false;
       showBet();
@@ -186,7 +187,30 @@ export function setupFair(host: FairHost) {
     aim.y = Math.max(-0.05, Math.min(0.7, p.y));
   };
   stage.addEventListener('pointermove', (e) => { if (playing) setAim(e); });
+  // Code secret : 10 clics rapprochés sur le cochon en peluche secret
+  let pigClicks = 0, pigLast = 0;
+  const trySecretPig = (e: PointerEvent): boolean => {
+    const r = stage.getBoundingClientRect();
+    if (!fair().hitSecretPig((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)) return false;
+    const now = performance.now();
+    if (now - pigLast > 2500) pigClicks = 0; // trop lent : on recommence
+    pigLast = now;
+    pigClicks += 1;
+    if (pigClicks < FAIR_CHEAT.clicks) return true; // aucune réaction visible : c'est un code secret
+    pigClicks = 0;
+    fair().explodePig(() => {
+      if (!fairCheat(host.state())) return;
+      money(); host.save(); host.refresh();
+      // La phrase du forain, affichée par l'interface (toujours lisible, PC comme téléphone)
+      const secret = $('[data-fair-secret]');
+      secret.hidden = false;
+      setTimeout(() => { secret.hidden = true; }, 3800);
+    });
+    return true;
+  };
+
   stage.addEventListener('pointerdown', (e) => {
+    if (open && trySecretPig(e)) { e.preventDefault(); return; }
     if (!playing || balls <= 0 || fair().busy) return;
     e.preventDefault();
     setAim(e);

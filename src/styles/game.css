@@ -724,3 +724,15 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gd-switch { display: inline-flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); cursor: pointer; font-size: .9rem; }
 .gd-switch input { width: 18px; height: 18px; accent-color: var(--accent); }
 .gd-switch:has(input:checked) { border-color: var(--accent); }
+
+/* Chamboule-tout : la phrase du forain (code secret) */
+.fair-secret {
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 6; margin: 0;
+  width: min(420px, calc(100% - 32px)); padding: 12px 16px; text-align: center; pointer-events: none;
+  background: #f1e4c8; color: #1a1412; border: 2px solid #1a1412; box-shadow: 5px 5px 0 var(--accent);
+  font-family: var(--font-display); font-size: clamp(1.15rem, 3.4vw, 1.5rem); line-height: 1.2; font-style: italic;
+  animation: secret-in .3s ease-out;
+}
+.fair-secret[hidden] { display: none; }
+.fair-secret span { display: block; margin-bottom: 4px; font-family: var(--font-label); font-style: normal; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: #8a3a1a; }
+@keyframes secret-in { from { opacity: 0; transform: translate(-50%, 8px); } }

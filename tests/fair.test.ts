@@ -116,7 +116,7 @@ describe('mises et gains', () => {
     expect(s.money).toBe(400);
     expect(G.fairSettle(s, 100, 6, payout(6))).toBe(200);
     expect(s.money).toBe(600);
-    expect(s.fair).toEqual({ played: 1, won: 1, net: 100 });
+    expect(s.fair).toEqual({ played: 1, won: 1, net: 100, cheat: false });
   });
 
   it('perdu : la mise est perdue ; 5 boîtes : la moitié revient', () => {
@@ -126,7 +126,7 @@ describe('mises et gains', () => {
     expect(s.money).toBe(400);
     G.fairBet(s, 50); G.fairSettle(s, 50, 5, payout(5));
     expect(s.money).toBe(375);
-    expect(s.fair).toEqual({ played: 2, won: 0, net: -125 });
+    expect(s.fair).toEqual({ played: 2, won: 0, net: -125, cheat: false });
   });
 
   it('impossible de miser plus que la caisse', () => {
@@ -141,5 +141,20 @@ describe('mises et gains', () => {
     const s = G.createState();
     expect(G.inPhase2(s)).toBe(false);
     expect(G.fairBet(s, 10)).toBe(true);
+  });
+});
+
+describe('code secret du chamboule-tout (cochon en peluche)', () => {
+  it('le forain verse 20 000 €, une seule fois par partie', async () => {
+    const G = await import('../src/scripts/smoker-game/game');
+    const s = G.createState();
+    const before = s.money;
+    expect(G.FAIR_CHEAT.clicks).toBe(10);
+    expect(G.fairCheat(s)).toBe(true);
+    expect(s.money).toBe(before + 20_000);
+    expect(s.fair.cheat).toBe(true);
+    expect(G.fairCheat(s)).toBe(false); // pas deux fois
+    expect(s.money).toBe(before + 20_000);
+    expect(s.fair.net).toBe(0); // ce n'est pas un gain de jeu
   });
 });

@@ -214,7 +214,8 @@ export const SECTIONS: Section[] = [
     tools: [
       act('Ouvrir le stand', (api) => api.fair.open()),
       act('Fermer le stand', (api) => api.fair.close()),
-      edit('Remettre le bilan à zéro', (s) => { s.fair = { played: 0, won: 0, net: 0 }; }),
+      edit('Remettre le bilan à zéro', (s) => { s.fair = { played: 0, won: 0, net: 0, cheat: s.fair.cheat }; }),
+      { kind: 'toggle', label: 'Code du cochon déjà utilisé', get: (s) => s.fair.cheat, set: (s, v) => { s.fair.cheat = v; } },
     ],
   },
   {

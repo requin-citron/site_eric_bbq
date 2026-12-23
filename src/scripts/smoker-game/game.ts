@@ -130,7 +130,7 @@ export interface State {
   billets: boolean;      // Pluie de billets (jusqu'à la fin de la série)
   nukeReady: boolean;    // la bombe peut être lancée
   nuked: boolean;        // la place a été atomisée : partie terminée
-  fair: { played: number; won: number; net: number }; // chamboule-tout : parties, gagnées, bilan (€)
+  fair: { played: number; won: number; net: number; cheat: boolean }; // chamboule-tout : parties, gagnées, bilan (€), code secret utilisé
   insta: boolean;        // compétence « Story Insta » : on peut appeler un voleur
   messages: Message[];
   nextId: number;
@@ -144,7 +144,7 @@ export function createState(): State {
     upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
     fridge: { saucisses: 3, filet: 0, ribs: 1, poitrine: 1, epaule: 0 },
     martial: { bjj: { unlocked: false, level: 0 }, muay: { unlocked: false, level: 0 }, mma: { unlocked: false, level: 0 } },
-    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, bodyguard: false, billets: false, nukeReady: false, nuked: false, fair: { played: 0, won: 0, net: 0 }, insta: false,
+    dayEarned: 0, totalEarned: 0, served: 0, lost: 0, commisCooldown: 0, staffCooldown: 0, over: false, playSeconds: 0, phase2Seen: false, thief: null, nextThief: 0, thievesBeaten: 0, thievesLost: 0, streak: 0, bestStreak: 0, tourneeUntil: 0, bodyguard: false, billets: false, nukeReady: false, nuked: false, fair: { played: 0, won: 0, net: 0, cheat: false }, insta: false,
     messages: [], nextId: 1,
   };
 }
@@ -557,6 +557,20 @@ export function fairSettle(s: State, bet: number, knocked: number, mult: number)
   if (mult > 1) s.fair.won += 1;
   say(s, mult > 1 ? `Chamboule-tout : ${knocked} boîtes, +${gain} € !` : mult > 0 ? `Chamboule-tout : ${knocked} boîtes, ${gain} € récupérés.` : `Chamboule-tout : perdu (${bet} €).`, mult > 1 ? 'good' : mult > 0 ? 'info' : 'bad');
   return gain;
+}
+
+/* ---------- Code de triche du chamboule-tout ---------- */
+
+/** 10 clics sur le cochon en peluche secret (étagère de droite, rangée du haut, le plus proche du centre). */
+export const FAIR_CHEAT = { clicks: 10, reward: 20_000 };
+
+/** Le forain achète ton silence : une seule fois par partie. */
+export function fairCheat(s: State): boolean {
+  if (s.fair.cheat) return false;
+  s.fair.cheat = true;
+  s.money += FAIR_CHEAT.reward;
+  say(s, `Le forain te glisse ${FAIR_CHEAT.reward.toLocaleString('fr-FR')} € : « Chut, t’as rien vu. »`, 'good');
+  return true;
 }
 
 /* ---------- Compétence « Story Insta du Roi du Barbecue » ---------- */

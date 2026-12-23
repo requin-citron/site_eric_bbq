@@ -1,6 +1,7 @@
 // Chamboule-tout : le stand en 3D (pyramide de boîtes, balle, petite physique de chute).
 import * as THREE from 'three';
 import { BALL_R, CAN_H, CAN_R, STACK, resolveThrow } from './fair-rules';
+import { makeFigure } from './decor';
 
 const MUTE_KEY = 'dojo-muted';
 /** Plateau sur lequel repose la pyramide. */
@@ -28,6 +29,12 @@ export class Fair {
   private bulbs: THREE.MeshBasicMaterial;
   private clock = 0;
   private audio: AudioContext | null = null;
+  /** Code secret : le cochon à cliquer, ses morceaux après l'explosion, et le forain qui paie. */
+  private secretPig!: THREE.Group;
+  private pigHit!: THREE.Mesh;
+  private debris: { m: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number }[] = [];
+  private boomLight = new THREE.PointLight(0xffc0d0, 0, 6, 1.5);
+  private forain: { g: THREE.Group; cash: THREE.Group; t: number; paid: boolean; onPay: () => void } | null = null;
 
   constructor() {
     const s = this.scene;
@@ -120,6 +127,13 @@ export class Fair {
         pig.position.set(side * 1.45 + (k - 1) * 0.27, y + 0.12, -3.85);
         pig.rotation.y = -side * 0.3;
         s.add(pig);
+        if (side === 1 && y === 1.9 && k === 0) {
+          // Le cochon secret : zone de clic invisible un peu plus grande que lui (doigt sur téléphone)
+          this.secretPig = pig;
+          this.pigHit = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+          this.pigHit.position.y = 0.04;
+          pig.add(this.pigHit);
+        }
       }
     }
 
@@ -150,6 +164,9 @@ export class Fair {
     this.ball.visible = false;
     this.ball.castShadow = true;
     s.add(this.ball);
+
+    this.boomLight.position.set(1.2, 2.1, -3.5);
+    s.add(this.boomLight);
 
     this.camera.position.set(0, 1.42, 0.55);
     this.camera.lookAt(0, 1.2, PLATE.z);
@@ -189,6 +206,104 @@ export class Fair {
     return { x: p.x, y: p.y - PLATE.y };
   }
 
+  /* ---------- Code secret : le cochon qui explose et le forain qui paie ---------- */
+
+  /** Le clic (coordonnées écran 0–1) touche-t-il le cochon secret ? */
+  hitSecretPig(sx: number, sy: number): boolean {
+    if (!this.secretPig.visible) return false;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(sx * 2 - 1, 1 - sy * 2), this.camera);
+    return ray.intersectObject(this.pigHit, false).length > 0;
+  }
+  /** Cochon déjà explosé pendant cette partie : il n'est plus sur l'étagère. */
+  setSecretUsed(used: boolean) {
+    this.secretPig.visible = !used;
+  }
+  /** Boum : le cochon part en morceaux de peluche, puis le forain arrive et paie (onPay, quand il tend les billets). */
+  explodePig(onPay: () => void) {
+    const p = this.secretPig.getWorldPosition(new THREE.Vector3());
+    this.secretPig.visible = false;
+    const fluff = [0xf2a0b0, 0xe07f95, 0xffd0da, 0xffffff].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+    for (let i = 0; i < 46; i++) {
+      const r = 0.015 + Math.random() * 0.035;
+      const m = new THREE.Mesh(i % 3 ? new THREE.SphereGeometry(r, 6, 5) : new THREE.BoxGeometry(r * 1.6, r * 1.6, r * 1.6), fluff[i % fluff.length]);
+      m.position.copy(p);
+      this.scene.add(m);
+      const a = Math.random() * Math.PI * 2, up = 1.2 + Math.random() * 2.4, out = 0.8 + Math.random() * 2.2;
+      this.debris.push({ m, v: new THREE.Vector3(Math.cos(a) * out, up, Math.sin(a) * out * 0.6 + 1.2), w: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9), life: 3 + Math.random() * 1.5 });
+    }
+    this.boomLight.position.copy(p);
+    this.boomLight.intensity = 30;
+    this.sfx('boom');
+    setTimeout(() => this.forainEnters(onPay), 900);
+  }
+  private forainEnters(onPay: () => void) {
+    const g = makeFigure(4242);
+    // Tenue de forain : gilet rayé rouge et chapeau melon
+    g.traverse((o) => { if (o instanceof THREE.Mesh && o.position.y > 0.9 && o.position.y < 1.5) o.material = new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#f1e4c8' : '#b3261e'; c.fillRect(0, i * 8, 64, 8); } }), roughness: 0.8 }); });
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0x16130f, roughness: 0.6 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 20), hatMat); brim.position.y = 1.78;
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hatMat); crown.position.y = 1.78;
+    const mous = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.03), hatMat); mous.position.set(0, 1.63, 0.145);
+    g.add(brim, crown, mous);
+    // La liasse de billets dans la main
+    const cash = new THREE.Group();
+    const note = new THREE.MeshStandardMaterial({ map: canvasTex(64, 32, (c) => { c.fillStyle = '#5f8f4e'; c.fillRect(0, 0, 64, 32); c.fillStyle = '#cfe3b4'; c.fillRect(4, 4, 56, 24); c.fillStyle = '#3c5c30'; c.font = '800 18px sans-serif'; c.textAlign = 'center'; c.fillText('€', 32, 23); }), roughness: 0.7 });
+    for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.1), note); b.position.y = i * 0.013; b.rotation.y = (Math.random() - 0.5) * 0.15; cash.add(b); }
+    cash.position.set(0.28, 1.05, 0.18);
+    g.add(cash);
+    // Il se tient sous le projecteur de la pyramide : on assombrit ses matériaux pour qu'il ne soit pas surexposé
+    g.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = (o.material as THREE.MeshStandardMaterial).clone();
+      m.color.multiplyScalar(0.38);
+      o.material = m;
+    });
+    g.position.set(2.9, 0, -2.7);
+    g.rotation.y = -Math.PI / 2;
+    this.scene.add(g);
+    this.forain = { g, cash, t: 0, paid: false, onPay };
+  }
+  private updateSecret(dt: number) {
+    // Morceaux de peluche
+    this.boomLight.intensity *= Math.exp(-dt * 6);
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const d = this.debris[i];
+      d.life -= dt;
+      d.v.y -= 6 * dt;
+      d.v.multiplyScalar(Math.exp(-dt * 0.8)); // la peluche freine dans l'air
+      d.m.position.addScaledVector(d.v, dt);
+      d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt;
+      if (d.m.position.y < 0.02) { d.m.position.y = 0.02; d.v.set(d.v.x * 0.4, Math.abs(d.v.y) * 0.2, d.v.z * 0.4); }
+      if (d.life <= 0) { this.scene.remove(d.m); d.m.geometry.dispose(); this.debris.splice(i, 1); }
+    }
+    // Le forain : il arrive, tend la liasse, parle, puis repart
+    const f = this.forain;
+    if (!f) return;
+    f.t += dt;
+    // Il vient se poser à côté de la pyramide, bien dans le champ (aussi sur téléphone)
+    const spot = new THREE.Vector3(0.5, 0, -2.5);
+    const exit = new THREE.Vector3(2.9, 0, -2.7);
+    const g = f.g;
+    const target = f.t < 5.2 ? spot : exit;
+    const d = target.clone().sub(g.position);
+    const dist = d.length();
+    if (dist > 0.03) {
+      g.position.addScaledVector(d.normalize(), Math.min(dist, 1.6 * dt));
+      g.rotation.y = Math.atan2(d.x, d.z);
+      g.position.y = Math.abs(Math.sin(f.t * 9)) * 0.04;
+    } else if (f.t < 5.2) {
+      // Face au joueur, il tend les billets
+      g.rotation.y += (Math.atan2(-g.position.x, 0.55 - g.position.z) - g.rotation.y) * Math.min(1, dt * 6);
+      g.position.y = 0;
+      f.cash.position.z += (0.38 - f.cash.position.z) * Math.min(1, dt * 4);
+      f.cash.position.y += (1.25 - f.cash.position.y) * Math.min(1, dt * 4); // il lève la liasse
+      if (!f.paid && f.t > 1.6) { f.paid = true; this.sfx('win'); f.onPay(); }
+    }
+    if (f.t > 5.2) f.cash.visible = false; // empochée par le joueur
+    if (f.t > 5.2 && dist < 0.1) { this.scene.remove(g); this.forain = null; }
+  }
+
   /** Lance une balle vers (x, y) avec une puissance 0–1. `done` reçoit les boîtes tombées. */
   throw(x: number, y: number, power: number, done: (r: { hit: number | null; down: number[] }) => void) {
     const short = power < 0.35;
@@ -203,6 +318,7 @@ export class Fair {
   update(dt: number) {
     this.clock += dt;
     this.bulbs.color.setScalar(2.8 + Math.sin(this.clock * 3) * 0.2);
+    this.updateSecret(dt);
     // Vol de la balle : arc parabolique
     const f = this.flight;
     if (f) {
@@ -258,7 +374,7 @@ export class Fair {
 
   /* ---------- Bruitages ---------- */
 
-  sfx(kind: 'whoosh' | 'clang' | 'win' | 'lose', count = 1, vol = 1) {
+  sfx(kind: 'whoosh' | 'clang' | 'win' | 'lose' | 'boom', count = 1, vol = 1) {
     try { if (localStorage.getItem(MUTE_KEY) === '1') return; } catch { /* défaut : son activé */ }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
@@ -285,6 +401,16 @@ export class Fair {
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(2200, t + 0.25);
       const g = ctx.createGain(); g.gain.value = 0.35;
       src.connect(bp).connect(g).connect(out); src.start(t);
+    } else if (kind === 'boom') {
+      // Explosion : bruit grave qui s'éteint + « pouf » de peluche
+      const len = ctx.sampleRate * 1.2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(1800, t); lp.frequency.exponentialRampToValueAtTime(120, t + 1);
+      const g = ctx.createGain(); g.gain.value = 1.1;
+      src.connect(lp).connect(g).connect(out); src.start(t);
+      tone(60, t, 0.8, 0.5);
+      tone(1200, t + 0.05, 0.25, 0.12, 'triangle');
     } else if (kind === 'win') {
       [523, 659, 784, 1047].forEach((f, k) => tone(f, t + k * 0.11, 0.35, 0.2, 'triangle'));
     } else {

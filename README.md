@@ -73,7 +73,7 @@ Les tests ([Vitest](https://vitest.dev)) sont dans `tests/` :
 | `tests/dev-tools.test.ts`   | Chaque outil et chaque scénario du banc de test `/dev/` fonctionne |
 | `tests/thieves.test.ts`     | Phase 2 : arrivée des voleurs, butin (plafonné), vol, combat (difficulté selon ton niveau), récompense |
 | `tests/streak.test.ts`      | Série de victoires : récompenses automatiques (3, 5, 7), durcissement, boss (8, 9, 10) et poids de la puissance, bombe et fin de partie, compétence « Story Insta » (appeler un voleur) |
-| `tests/fair.test.ts`        | Chamboule-tout : pyramide, chute des boîtes (cascade, ricochets), précision du lancer, gains, mises, espérance de gain défavorable au joueur moyen |
+| `tests/fair.test.ts`        | Chamboule-tout : pyramide, chute des boîtes (cascade, ricochets), précision du lancer, gains, mises, espérance de gain défavorable au joueur moyen, code secret (20 000 €, une fois par partie) |
 | `tests/tutorial.test.ts`    | Tutos guidés : étapes complètes, cibles existantes (interface et objets 3D), la phase 2 couvre voleurs, dojo, série, boss et bombe |
 | `tests/dojo.test.ts`        | Voie du combattant : second arbre, inscriptions, cours, niveaux ; partitions de rythme (tempo, densité, difficulté croissante, finisher), jugement, précision, lettres, animations de chaque technique |
 
@@ -92,6 +92,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 
 - **Phase 1** : tenir le feu du fumoir (bûches, clapet, couvercle), cuire, servir, débloquer l’arbre de compétences puis une équipe automatique. Tout se fait directement en 3D ; le bouton **? Aide** (touche `H`) liste gestes et raccourcis.
 - **Phase 2** (parodie, une fois l’arbre complété) : voleurs, dojo (jeu de rythme), série de victoires, 3 boss, bombe de fin de partie. Le chamboule-tout est ouvert dans les deux phases.
+- **Code de triche** (à garder secret, absent de l’aide) : dans le chamboule-tout, 10 clics rapprochés (moins de 2,5 s entre deux) sur le cochon en peluche de l’étagère de droite, rangée du haut, le plus proche du centre. Il ne réagit pas avant le 10ᵉ clic, puis explose ; un forain apporte 20 000 €. Une fois par partie (`fairCheat` dans `game.ts`).
 - **Tutos guidés** : celui du fumoir et celui de la phase 2, affichés une seule fois (mémorisé dans le navigateur), rejouables à volonté dans ⚙ Réglages.
 - **Réglages** : nouvelle partie, son, qualité graphique, tutos, remonter le temps.
 - **Téléphone** : tout tient sur un écran ; la grille et le stand s’ouvrent en tiroirs.

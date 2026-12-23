@@ -78,6 +78,7 @@ exports[`références figées > constantes d’équilibrage 1`] = `
     "customers": [],
     "dayEarned": 0,
     "fair": {
+      "cheat": false,
       "net": 0,
       "played": 0,
       "won": 0,

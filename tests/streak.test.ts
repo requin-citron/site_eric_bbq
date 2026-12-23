@@ -195,14 +195,14 @@ describe('boss et bombe', () => {
 });
 
 describe('Story Insta du Roi du Barbecue (appeler un voleur)', () => {
-  it('coûte 10 000 €, seulement en phase 2', () => {
+  it('coûte 5 000 €, seulement en phase 2', () => {
     const s1 = G.createState();
     s1.money = 50_000;
     expect(G.buyInsta(s1)).toBe(false); // phase 1
     const s = phase2();
-    s.money = 9_999;
+    s.money = 4_999;
     expect(G.buyInsta(s)).toBe(false);
-    s.money = 12_000;
+    s.money = 7_000;
     expect(G.buyInsta(s)).toBe(true);
     expect(s.money).toBe(2_000);
     expect(G.buyInsta(s)).toBe(false); // déjà achetée

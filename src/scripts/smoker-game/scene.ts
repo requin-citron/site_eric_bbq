@@ -499,10 +499,11 @@ export class SmokerScene {
     const apron = new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 });
     const cap = new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.6 });
     const spots = [
-      // Derrière le fumoir, pour ne pas masquer la vue du joueur
-      { id: 'apprenti' as const, pos: [-0.6, 0, -1.45], rot: 0, label: 'Apprenti pitmaster : sort les pièces à point' },
-      { id: 'second' as const, pos: [0.7, 0, -1.5], rot: -0.25, label: 'Second de cuisine : remplit la grille' },
-      { id: 'serveur' as const, pos: [2.5, 0, 0.1], rot: Math.PI / 2, label: 'Serveur : sert les clients' },
+      // Côté joueur, aux deux bouts du fumoir, tournés vers lui : ils travaillent sans cacher le foyer,
+      // la manette du clapet, le couvercle ni le tas de bois.
+      { id: 'apprenti' as const, pos: [-3.2, 0, -0.2], rot: Math.PI / 2 - 0.2, label: 'Apprenti pitmaster : sort les pièces à point' },
+      { id: 'second' as const, pos: [1.95, 0, 0.3], rot: -Math.PI / 2 + 0.15, label: 'Second de cuisine : remplit la grille' },
+      { id: 'serveur' as const, pos: [3.0, 0, -0.35], rot: Math.PI / 2 - 0.35, label: 'Serveur : sert les clients' },
     ];
     spots.forEach((sp, i) => {
       const g = makeFigure(500 + i * 7);

@@ -684,7 +684,7 @@ export function fairCheat(s: State): boolean {
 export const INSTA = {
   name: 'Story Insta du Roi du Barbecue',
   desc: 'Tu postes une story « Viens me voler si t’es un homme » devant ton fumoir. Les voleurs accourent : débloque le bouton « Appeler un voleur » pour enchaîner les combats et faire monter ta série.',
-  cost: 10_000,
+  cost: 5_000,
 };
 
 export function buyInsta(s: State): boolean {

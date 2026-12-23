@@ -9,7 +9,7 @@ import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
 import { setupTutorial } from './tutorial';
 import { setupFair } from './fair-ui';
-import { Ambience, type FairLine } from './ambience';
+import { Ambience, sizzleHeat, type FairLine } from './ambience';
 import { getBackground, getVolume, setBackground, setVolume } from './volume';
 import { BOSSES, BOSS_POWER_BONUS, COMBAT, INSTA, buyInsta, callThief, canCallThief, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { DEFAULT_KEY, SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
@@ -824,7 +824,7 @@ function start(root: HTMLElement) {
     soldSeen = s.served;
     ambience.update(dt, {
       open: isOpen(s), mode: scene.mode, paused: speed === 0, muted: dojo.isMuted(),
-      sizzle: s.lid && s.slots.some(Boolean),
+      sizzle: s.lid && s.slots.some(Boolean) ? sizzleHeat(s.temp) : 0, // fumoir froid : la viande ne grésille pas
       rabatteur: s.rabatteur, background: getBackground(), fight: dojo.fightTrack(), lesson: dojo.inLesson(),
     });
     requestAnimationFrame(frame);

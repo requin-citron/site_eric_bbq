@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ambienceTargets, type AmbienceInput } from '../src/scripts/smoker-game/ambience';
+import { ambienceTargets, sizzleHeat, type AmbienceInput } from '../src/scripts/smoker-game/ambience';
 
 const base: AmbienceInput = { open: true, mode: 'square', paused: false, sizzle: false, muted: false };
 
@@ -93,5 +93,16 @@ describe('chamboule-tout', () => {
     expect(ambienceTargets({ ...base, mode: 'fair' }).beds.chamboule).toBeGreaterThan(0);
     expect(ambienceTargets(base).beds.chamboule).toBe(0);
     expect(ambienceTargets({ ...base, mode: 'fair', muted: true }).beds.chamboule).toBe(0);
+  });
+});
+
+describe('grésillement', () => {
+  it('fumoir froid : pas de grésillement ; il monte avec la chaleur', () => {
+    expect(sizzleHeat(20)).toBe(0);
+    expect(sizzleHeat(70)).toBe(0);
+    expect(sizzleHeat(90)).toBeCloseTo(0.5, 5);
+    expect(sizzleHeat(130)).toBe(1);
+    expect(ambienceTargets({ ...base, sizzle: sizzleHeat(25) }).sizzle).toBe(0);
+    expect(ambienceTargets({ ...base, sizzle: sizzleHeat(120) }).sizzle).toBeGreaterThan(0.5);
   });
 });

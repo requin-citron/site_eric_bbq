@@ -10,7 +10,7 @@ export interface AmbienceInput {
   open: boolean;      // stand ouvert : la fête bat son plein, le manège tourne
   mode: string;       // 'square' (place), 'dojo', 'brawl', 'fair', 'nuke'
   paused: boolean;    // jeu en pause (écran d'accueil, menus)
-  sizzle: boolean;    // couvercle ouvert avec de la viande sur la grille
+  sizzle: boolean | number; // couvercle ouvert avec de la viande sur la grille (nombre : intensité 0–1 selon la chaleur)
   muted: boolean;
   rabatteur?: boolean; // récompense de série : le rabatteur harangue la foule en continu
   background?: boolean; // bruits de fond activés (Réglages) ; absent = oui
@@ -19,6 +19,9 @@ export interface AmbienceInput {
 }
 
 /** Volume visé de chaque couche, selon la situation (fonction pure, testée). */
+/** Grésillement selon la chaleur du fumoir : rien sous 70 °C, plein à partir de 110 °C. */
+export const sizzleHeat = (chamber: number) => Math.min(1, Math.max(0, (chamber - 70) / 40));
+
 export function ambienceTargets(i: AmbienceInput) {
   // Ambiance de la place : elle reste pendant les combats (ils ont lieu sur la place),
   // coupée au dojo, au chamboule-tout et pendant la bombe
@@ -41,7 +44,7 @@ export function ambienceTargets(i: AmbienceInput) {
       // Chamboule-tout : son propre fond, au même niveau (le forain parle par-dessus)
       chamboule: i.mode === 'fair' && !i.muted ? DOJO_LEVEL : 0,
     } as Record<BedId, number>,
-    sizzle: i.sizzle && i.mode === 'square' && !i.muted ? 0.55 : 0,
+    sizzle: i.mode === 'square' && !i.muted ? 0.55 * (typeof i.sizzle === 'number' ? i.sizzle : i.sizzle ? 1 : 0) : 0,
     // Le forain n'annonce que pendant que le manège tourne, sur la place, jeu en marche
     // (pas d'annonce du forain pendant que le rabatteur crie : on ne les entendrait pas l'un l'autre)
     announcer: i.open && i.mode === 'square' && !i.paused && !i.muted && !i.rabatteur && i.background !== false,

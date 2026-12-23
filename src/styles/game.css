@@ -25,6 +25,9 @@ body:has(.game) { display: flex; flex-direction: column; height: 100dvh; }
 .game-top > * { pointer-events: auto; }
 .game-time { display: flex; align-items: baseline; gap: 8px; font-size: 1rem; }
 .game-time strong { color: var(--accent); }
+/* Heure en chasse fixe : chaque chiffre a la même largeur, rien ne bouge à côté quand les minutes défilent */
+.game-clock { font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace; font-weight: 600; letter-spacing: 0; }
+.game-money { font-variant-numeric: tabular-nums; }
 .game-open { font-size: .7rem; padding: 2px 6px; border: 1px solid var(--line); color: var(--muted); }
 .game-open.is-open { color: #9fd18b; border-color: #4f6b43; }
 .game-money { font-size: 1.5rem; font-weight: 800; color: var(--ink); }

@@ -193,9 +193,15 @@ export const SECTIONS: Section[] = [
     id: 'voleurs', title: 'Voleurs (phase 2)',
     tools: [
       edit('Passer en phase 2', (s) => { unlockAll(s, true); s.phase2Seen = true; }),
-      ...[1, 3, 5].map((lvl) => edit(`Faire venir un voleur niv. ${lvl}`, (s) => {
+      ...[1, 3, 5, 8, 9].map((lvl) => edit(lvl === 9 ? 'Faire venir un voleur niv. MAX (9)' : `Faire venir un voleur niv. ${lvl}`, (s) => {
         unlockAll(s, true); s.phase2Seen = true;
-        G.spawnThief(s); s.thief!.level = lvl;
+        // Toujours un voleur ordinaire, même si la série en cours appellerait un boss
+        const streak = s.streak;
+        if (G.nextBoss(s)) s.streak = 0;
+        s.thief = null;
+        G.spawnThief(s);
+        s.streak = streak;
+        s.thief!.level = lvl;
       })),
       edit('Le voleur a 2 s pour agir', (s) => { if (s.thief) s.thief.time = 0.15; }),
       edit('Chasser le voleur (sans combat)', (s) => { s.thief = null; }),

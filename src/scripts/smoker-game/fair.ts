@@ -20,7 +20,11 @@ function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
 
 interface Can { mesh: THREE.Mesh; standing: boolean; flying: boolean; v: THREE.Vector3; w: THREE.Vector3 }
 
+/** Hauteur de la pancarte « CHAMBOULE-TOUT » : téléphone (portrait) et PC (paysage). */
+const SIGN_Y = { portrait: 2.75, landscape: 2.2 };
+
 export class Fair {
+  private board!: THREE.Mesh;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(42, 1, 0.05, 60);
   private cans: Can[] = [];
@@ -85,8 +89,9 @@ export class Fair {
       c.fillStyle = '#f1e4c8'; c.font = '600 24px "Barlow Condensed", Arial Narrow, sans-serif'; c.fillText('3 BALLES · 6 BOÎTES · TOUT PAR TERRE : ×2', 256, 108);
     });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshStandardMaterial({ map: sign, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: 0.35 }));
-    board.position.set(0, 2.75, -4.25);
+    board.position.set(0, SIGN_Y.portrait, -4.25);
     s.add(board);
+    this.board = board;
 
     // Guirlande
     this.bulbs = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.4, 1.4) });
@@ -190,6 +195,8 @@ export class Fair {
   resize(aspect: number) {
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 1 ? 62 : 42;
+    // Sur PC (paysage), la pancarte descend pour sortir de sous les bandeaux de l'interface ; téléphone inchangé
+    this.board.position.y = aspect < 1 ? SIGN_Y.portrait : SIGN_Y.landscape;
     this.camera.updateProjectionMatrix();
   }
 

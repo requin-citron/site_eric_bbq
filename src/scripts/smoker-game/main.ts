@@ -1,7 +1,7 @@
 // Low & Slow Tycoon : boucle de jeu et interface HTML.
 import {
   BRANCHES, BURN, cookFill, LOG_PACKS, PRODUCTS, PRODUCT_IDS, UPGRADES, ZONE,
-  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
+  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, isSellable, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
   qualityOf, serve, setVent, slotCount, stars, statusOf, step, toggleLid,
   type MeatStatus, type ProductId, type State, type UpgradeId,
 } from './game';
@@ -364,17 +364,18 @@ function start(root: HTMLElement) {
       (li as HTMLElement).dataset.status = see ? st : 'hidden';
       set(li.querySelector('[data-s="status"]'), see ? STATUS[st] : 'Couvercle fermé');
       set(li.querySelector('[data-s="temp"]'), see ? `${Math.round(m.temp)}°C / ${p.target}°C à cœur` : `?? °C / ${p.target}°C à cœur`);
-      set(li.querySelector('[data-s="q"]'), see && st !== 'burnt' ? '★'.repeat(stars(qualityOf(m))) : '');
+      set(li.querySelector('[data-s="q"]'), see && isSellable(m) ? '★'.repeat(stars(qualityOf(m))) : '');
       const bar = li.querySelector<HTMLElement>('[data-s="bar"]')!;
       // Jusqu'au repère : la cuisson. Après le repère : la surcuisson, qui file vers le rouge (au bout : poubelle).
-      bar.style.width = see ? `${cookFill(m) * 100}%` : '0%';
+      // Le dégradé (bleu → orange au repère → rouge) couvre toute la barre ; on n'en dévoile que la partie cuite.
+      bar.style.setProperty('--fill', see ? `${cookFill(m) * 100}%` : '0%');
       // Barre de brûlure (chaleur au-dessus de la zone) : elle mange la barre de cuisson par la droite
       li.querySelector<HTMLElement>('[data-s="burn"]')!.style.width = see ? `${Math.round(m.burn * 100)}%` : '0%';
       li.querySelector<HTMLElement>('[data-s="target"]')!.style.left = `${p.mark * 100}%`;
       li.querySelector<HTMLElement>('.gp-bar')!.style.setProperty('--mark', `${p.mark * 100}%`);
       const pull = li.querySelector<HTMLButtonElement>('[data-act="pull"]')!;
       pull.disabled = !s.lid;
-      set(pull, st === 'burnt' ? 'Jeter' : 'Sortir');
+      set(pull, isSellable(m) ? 'Sortir' : 'Jeter');
     });
 
     // Le stand

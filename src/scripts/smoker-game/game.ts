@@ -267,6 +267,14 @@ export function loadMeat(s: State, slot: number, id: ProductId): boolean {
   return true;
 }
 
+/** En dessous de cette part de la barre de cuisson, la pièce est trop crue pour être vendue. */
+export const MIN_SELL_FILL = 0.45;
+
+/** Vendable dès 45 % de la barre (la note reste progressive jusqu'au repère) ; avant, ou brûlée : poubelle. */
+export function isSellable(m: Meat): boolean {
+  return !isBurnt(m) && cookFill(m) >= MIN_SELL_FILL;
+}
+
 export function pullMeat(s: State, slot: number, by?: string): boolean {
   const m = s.slots[slot];
   if (!m) return false;
@@ -275,6 +283,10 @@ export function pullMeat(s: State, slot: number, by?: string): boolean {
   s.slots[slot] = null;
   if (statusOf(m) === 'burnt') {
     say(s, `${by ? `${by} jette une pièce brûlée` : 'Pièce brûlée, direct à la poubelle'} (${PRODUCTS[m.product].short.toLowerCase()}).`, 'bad');
+    return true;
+  }
+  if (!isSellable(m)) {
+    say(s, `Pièce pas cuite (${PRODUCTS[m.product].short.toLowerCase()}) : invendable, direct à la poubelle.`, 'bad');
     return true;
   }
   s.stock.push({ uid: m.uid, product: m.product, quality: q, age: 0 });

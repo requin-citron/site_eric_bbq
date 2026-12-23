@@ -10,7 +10,7 @@ import { Dojo } from './dojo';
 import { Cloud, type Particle } from './particles';
 import { Nuke } from './nuke';
 import { Fair } from './fair';
-import { PRODUCTS, ZONE, isOpen, slotCount, statusOf, type ProductId, type State } from './game';
+import { PRODUCTS, ZONE, isOpen, isSellable, slotCount, statusOf, type ProductId, type State } from './game';
 
 export type Pick =
   | { action: 'log' }
@@ -1011,7 +1011,7 @@ export class SmokerScene {
         this.scene.add(entry.mesh);
         this.meats.set(m.uid, entry);
       }
-      tag(entry.mesh, { action: 'meat', slot: i }, `${PRODUCTS[m.product].name} : sortir de la grille`);
+      tag(entry.mesh, { action: 'meat', slot: i }, `${PRODUCTS[m.product].name} : ${isSellable(m) ? 'sortir de la grille' : 'jeter (pas vendable)'}`);
       const p = PRODUCTS[m.product];
       const cook = Math.min(1, Math.max(0, (m.temp - 5) / (p.target - 5)));
       const smoke = m.smokeW > 0 ? m.smoke / m.smokeW : 0;

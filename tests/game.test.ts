@@ -139,6 +139,22 @@ describe('la viande', () => {
     expect(G.loadMeat(s, 0, 'saucisses')).toBe(false);
   });
 
+  it('avant 45 % de la barre, trop crue : on ne peut que la jeter (pas de farm de viande ratée)', () => {
+    const s = lidOpen();
+    G.loadMeat(s, 0, 'ribs');
+    const fillAt = (t: number) => G.cookFill({ ...s.slots[0]!, temp: t });
+    s.slots[0]!.temp = 89; // pas encore à point, mais bien avancée : vendable, avec une note réduite
+    expect(G.isSellable(s.slots[0]!)).toBe(true);
+    expect(G.qualityOf(s.slots[0]!)).toBeLessThan(1);
+    expect(fillAt(50)).toBeLessThan(G.MIN_SELL_FILL);
+    s.slots[0]!.temp = 50;
+    expect(G.isSellable(s.slots[0]!)).toBe(false);
+    expect(G.pullMeat(s, 0)).toBe(true);
+    expect(s.slots[0]).toBeNull();
+    expect(s.stock).toHaveLength(0);
+    expect(s.messages.at(-1)?.text).toMatch(/pas cuite.*poubelle/);
+  });
+
   it('se sort couvercle ouvert et part au stock avec sa note', () => {
     const s = lidOpen();
     G.loadMeat(s, 0, 'saucisses');

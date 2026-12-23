@@ -777,6 +777,8 @@ function start(root: HTMLElement) {
     const kind = act === 'close' ? 'close' : act.startsWith('open') || act === 'tuto' ? 'open' : act.startsWith('buy') ? 'buy' : 'tap';
     ambience.ui(kind, dojo.isMuted());
   }, true);
+  // Écran VS (combat ou cours) : sa petite musique de présentation
+  root.addEventListener('game:vs', () => ambience.vs(dojo.isMuted()));
   // Fermeture d'un menu au clavier (Échap) : même son que le bouton ✕ (le doublon est filtré)
   root.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', () => ambience.ui('close', dojo.isMuted())));
   document.addEventListener('change', (e) => {
@@ -819,7 +821,7 @@ function start(root: HTMLElement) {
     ambience.update(dt, {
       open: isOpen(s), mode: scene.mode, paused: speed === 0, muted: dojo.isMuted(),
       sizzle: s.lid && s.slots.some(Boolean),
-      rabatteur: s.rabatteur, background: getBackground(),
+      rabatteur: s.rabatteur, background: getBackground(), fight: dojo.fightTrack(),
     });
     requestAnimationFrame(frame);
   }

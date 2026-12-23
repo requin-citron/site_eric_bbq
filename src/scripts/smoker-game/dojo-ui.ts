@@ -43,10 +43,11 @@ interface Live {
   pops: { x: number; y: number; t: number; j: Judgement }[];
   lastMove: number;
   ended: boolean;
-  fight: { required: number; thief: string } | null; // combat contre un voleur (sinon : cours au dojo)
+  fight: { required: number; thief: string; boss?: number } | null; // combat contre un voleur (sinon : cours au dojo)
 }
 
 export function setupDojo(host: DojoHost) {
+  let vsOn = false; // écran VS affiché
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => host.root.querySelector<T>(sel)!;
   const box = $('[data-dojo]');
   const menu = $('[data-dojo-menu]');
@@ -443,9 +444,10 @@ export function setupDojo(host: DojoHost) {
     live = {
       chart, id, results: chart.notes.map(() => null), started: chart.notes.map(() => false), hit: chart.notes.map(() => -1),
       holding: null, combo: 0, maxCombo: 0, score: 0, pops: [], lastMove: -1, ended: false,
-      fight: { required: setup.required, thief: t.name },
+      fight: { required: setup.required, thief: t.name, boss: t.boss },
     };
     audio.warm(); // geste du joueur : on peut jouer les bruitages de l'écran VS
+    vsOn = true; // la musique de bagarre attend la fin de l'écran VS (téléportation comprise)
     teleport(() => {
       host.scene.setMode('brawl');
       const d = dojo3d();
@@ -478,7 +480,7 @@ export function setupDojo(host: DojoHost) {
       // L'écran VS a déjà tout présenté : pas de carton titre
       hud.move.textContent = '';
       resize();
-      audio.start(chart.bpm);
+      audio.start(chart.bpm, false); // pas de musique générée : la musique de bagarre (ambiance) la remplace
       host.refresh();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(loop);
@@ -506,12 +508,14 @@ export function setupDojo(host: DojoHost) {
     go.textContent = '';
     vs.hidden = false;
     vs.classList.remove('is-on', 'is-out'); void vs.offsetWidth; vs.classList.add('is-on');
+    vsOn = true;
+    host.root.dispatchEvent(new CustomEvent('game:vs')); // la musique de présentation (ambiance)
     audio.sfx('whoosh');
     setTimeout(() => { audio.sfx('heavy'); audio.sfx('slam'); }, 650);      // le « VS » claque
     setTimeout(() => { go.textContent = 'PRÊT ?'; go.className = 'vs-go is-ready'; }, 1900);
     setTimeout(() => { go.textContent = goWord; go.className = 'vs-go is-go'; audio.sfx('gong'); }, 2800);
     setTimeout(() => { vs.classList.add('is-out'); }, 3400);
-    setTimeout(() => { vs.hidden = true; vs.classList.remove('is-on', 'is-out'); then(); }, 3750);
+    setTimeout(() => { vs.hidden = true; vs.classList.remove('is-on', 'is-out'); vsOn = false; then(); }, 3750);
   }
 
   /** Bandeau de gauche : toi, avec ta puissance de combat. */
@@ -622,6 +626,9 @@ export function setupDojo(host: DojoHost) {
     open: show,
     /** Son coupé ou non (partagé par tout le jeu : dojo, chamboule-tout, bombe). */
     isMuted: () => audio.muted,
+    /** Musique de fond du combat en cours : celle du boss final (U.R.S.S.A.F.), celle des autres combats, ou rien. */
+    // (pas pendant l'écran VS, qui a sa propre petite musique)
+    fightTrack: (): 'boss' | 'fight' | null => (live?.fight && !vsOn ? (live.fight.boss === 10 ? 'boss' : 'fight') : null),
     setMuted: (m: boolean) => { audio.setMuted(m); syncMute(); },
     /** Affronter le voleur en cours avec la discipline choisie. */
     fight: startFight,

@@ -90,8 +90,12 @@ export class DojoAudio {
     if (this.ctx) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.05);
   }
 
-  /** Démarre le morceau. Le temps 0 du jeu est un peu dans le futur pour laisser le son s'installer. */
-  start(bpm: number) {
+  /**
+   * Démarre le morceau. Le temps 0 du jeu est un peu dans le futur pour laisser le son s'installer.
+   * `withSong = false` : l'horloge tourne (elle cale les notes) mais sans la musique générée
+   * (combats sur la place : c'est la musique de bagarre de l'ambiance qui joue).
+   */
+  start(bpm: number, withSong = true) {
     this.bpm = bpm;
     const ctx = this.ensure();
     this.running = true;
@@ -103,6 +107,7 @@ export class DojoAudio {
     this.music.gain.cancelScheduledValues(ctx.currentTime);
     this.music.gain.setValueAtTime(0.9, ctx.currentTime);
     clearInterval(this.timer);
+    if (!withSong) return;
     this.timer = window.setInterval(() => this.schedule(), 25);
     this.schedule();
   }

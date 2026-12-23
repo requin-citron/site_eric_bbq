@@ -5,7 +5,7 @@
 import { getVolume, onVolume } from './volume';
 
 export type UiSound = 'tap' | 'open' | 'close' | 'toggle-on' | 'toggle-off' | 'buy';
-export type BedId = 'foule' | 'fete' | 'calme' | 'rabatteur';
+export type BedId = 'foule' | 'fete' | 'calme' | 'rabatteur' | 'combat' | 'boss';
 export interface AmbienceInput {
   open: boolean;      // stand ouvert : la fête bat son plein, le manège tourne
   mode: string;       // 'square' (place), 'dojo', 'brawl', 'fair', 'nuke'
@@ -14,20 +14,27 @@ export interface AmbienceInput {
   muted: boolean;
   rabatteur?: boolean; // récompense de série : le rabatteur harangue la foule en continu
   background?: boolean; // bruits de fond activés (Réglages) ; absent = oui
+  fight?: 'fight' | 'boss' | null; // combat en cours : musique de fond (U.R.S.S.A.F. ou autres combats)
 }
 
 /** Volume visé de chaque couche, selon la situation (fonction pure, testée). */
 export function ambienceTargets(i: AmbienceInput) {
-  // Ambiance de la place uniquement : coupée au dojo, en combat, au chamboule-tout et pendant la bombe
-  const duck = i.muted || i.mode !== 'square' ? 0 : i.paused ? 0.55 : 1;
+  // Ambiance de la place : elle reste pendant les combats (ils ont lieu sur la place),
+  // coupée au dojo, au chamboule-tout et pendant la bombe
+  const onSquare = i.mode === 'square' || i.mode === 'brawl';
+  const duck = i.muted || !onSquare ? 0 : i.paused && i.mode === 'square' ? 0.55 : 1;
   const bg = i.background === false ? 0 : 1;
   return {
     beds: {
       // Fond volontairement discret (ça lasse vite) ; coupable dans les Réglages
-      foule: (i.open ? 0.4 : 0) * duck * bg, // la foule seulement quand l'échoppe est ouverte
-      fete: (i.open ? 0.2 : 0) * duck * bg,
-      calme: (i.open ? 0 : 0.36) * duck * bg,
-      rabatteur: (i.rabatteur ? 0.6 : 0) * duck,
+      foule: (i.open ? 0.45 : 0) * duck * bg, // la foule seulement quand l'échoppe est ouverte
+      fete: (i.open ? 0.28 : 0) * duck * bg,
+      // Échoppe fermée : un murmure lointain, nettement plus bas (≈ −11 dB sous la foule)
+      calme: (i.open ? 0 : 0.13) * duck * bg,
+      rabatteur: (i.rabatteur ? (i.mode === 'brawl' ? 0.3 : 0.6) : 0) * duck, // plus discret pendant un combat
+      // Musique de bagarre : au niveau du fond sonore, pour s'y mêler (les bruitages des cercles passent par-dessus)
+      combat: i.fight === 'fight' && !i.muted ? FIGHT_LEVEL : 0,
+      boss: i.fight === 'boss' && !i.muted ? FIGHT_LEVEL : 0,
     } as Record<BedId, number>,
     sizzle: i.sizzle && i.mode === 'square' && !i.muted ? 0.55 : 0,
     // Le forain n'annonce que pendant que le manège tourne, sur la place, jeu en marche
@@ -46,6 +53,9 @@ const FILES = {
   forain3: 'forain-3.mp3',
   caisse: 'caisse.mp3',
   rabatteur: 'rabatteur.mp3',
+  combat: 'combat.mp3',
+  boss: 'boss-urssaf.mp3',
+  vs: 'vs.mp3',
   // Interface : sons Kenney « Interface Sounds » (CC0), voir public/sounds/ui/LICENSE-kenney.txt
   uiClic1: 'ui/clic-1.wav',
   uiClic2: 'ui/clic-2.wav',
@@ -56,6 +66,8 @@ const FILES = {
   uiAchat: 'ui/achat.wav',
 } as const;
 type FileId = keyof typeof FILES;
+/** Niveau des musiques de combat (≈ celui de la foule, pour qu'elles se fondent dans le fond). */
+export const FIGHT_LEVEL = 0.55;
 const VOICES: FileId[] = ['forain1', 'forain2', 'forain3'];
 const BASE = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}sounds/`;
 
@@ -71,6 +83,8 @@ export class Ambience {
   private started = false;
   private lastCash = -1;
   private lastUi = -1;
+  private music = new Map<'combat' | 'boss', { buf: AudioBuffer; g: GainNode; src: AudioBufferSourceNode }>();
+  private lastFight: AmbienceInput['fight'] = null;
   private clicAlt = false;
 
   /** À appeler depuis un geste du joueur (clic, touche) : crée le contexte audio et charge les sons. */
@@ -100,11 +114,12 @@ export class Ambience {
       const buf = await this.ctx!.decodeAudioData(await res.arrayBuffer());
       this.buffers[id] = buf;
       if (id === 'foule' || id === 'fete' || id === 'calme' || id === 'rabatteur' || id === 'sizzle') this.loop(id, buf);
+      if (id === 'combat' || id === 'boss') this.loop(id, buf, true);
     } catch { /* son manquant ou navigateur sans décodeur : le jeu reste muet, sans erreur */ }
   }
 
   /** Couche en boucle (volume réglé ensuite par `update`). Marges pour éviter le blanc de l'encodeur MP3. */
-  private loop(id: BedId | 'sizzle', buf: AudioBuffer) {
+  private loop(id: BedId | 'sizzle', buf: AudioBuffer, music = false) {
     const ctx = this.ctx!;
     const g = ctx.createGain();
     g.gain.value = 0;
@@ -112,11 +127,17 @@ export class Ambience {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
-    src.loopStart = 0.06;
-    src.loopEnd = buf.duration - 0.06;
     src.connect(g);
-    // Les fonds démarrent à un endroit au hasard, pour ne pas entendre toujours le même début
-    src.start(0, id === 'sizzle' ? 0.06 : 0.06 + Math.random() * (buf.duration - 0.2));
+    if (music) {
+      // Musiques déjà bouclées par leur auteur : boucle complète, on les relance du début à chaque combat
+      this.music.set(id as 'combat' | 'boss', { buf, g, src });
+      src.start(0);
+    } else {
+      src.loopStart = 0.06;
+      src.loopEnd = buf.duration - 0.06;
+      // Les fonds démarrent à un endroit au hasard, pour ne pas entendre toujours le même début
+      src.start(0, id === 'sizzle' ? 0.06 : 0.06 + Math.random() * (buf.duration - 0.2));
+    }
     this.layers.set(id, g);
   }
 
@@ -192,16 +213,44 @@ export class Ambience {
     o.stop(now + 0.1);
   }
 
+  /** Petite musique de l'écran VS, au lancement de chaque combat ou cours (≈ 3 s). */
+  vs(muted: boolean) {
+    const ctx = this.ctx;
+    const buf = this.buffers.vs;
+    if (!ctx || !buf || ctx.state !== 'running' || muted) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = 0.5;
+    src.connect(g).connect(this.master);
+    src.start();
+  }
+
+  /** Repart du début de la musique au lancement d'un combat (le volume monte ensuite en fondu). */
+  private restartMusic(id: 'combat' | 'boss') {
+    const m = this.music.get(id);
+    if (!m || !this.ctx) return;
+    try { m.src.stop(); } catch { /* déjà arrêtée */ }
+    const src = this.ctx.createBufferSource();
+    src.buffer = m.buf;
+    src.loop = true;
+    src.connect(m.g);
+    src.start(0);
+    m.src = src;
+  }
+
   /** Chaque image : règle les volumes en fondu et déclenche les annonces du forain. */
   update(dt: number, input: AmbienceInput) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ambienceTargets(input);
     const now = ctx.currentTime;
+    if (input.fight && input.fight !== this.lastFight) this.restartMusic(input.fight === 'boss' ? 'boss' : 'combat');
+    this.lastFight = input.fight ?? null;
     for (const [id, g] of this.layers) {
       let v = id === 'sizzle' ? t.sizzle : t.beds[id];
-      if (id !== 'sizzle' && id !== 'rabatteur' && this.voicePlaying) v *= 0.7; // la foule baisse un peu quand le forain parle
-      g.gain.setTargetAtTime(v, now, input.muted || input.mode !== 'square' ? 0.08 : id === 'sizzle' ? 0.12 : 0.8);
+      if ((id === 'foule' || id === 'fete' || id === 'calme') && this.voicePlaying) v *= 0.7; // la foule baisse un peu quand le forain parle
+      g.gain.setTargetAtTime(v, now, id === 'combat' || id === 'boss' ? 0.5 : input.muted || input.mode !== 'square' ? 0.08 : id === 'sizzle' ? 0.12 : 0.8);
     }
     // Son coupé : le forain se tait aussi, tout de suite
     this.voiceGain.gain.setTargetAtTime(input.muted || input.mode !== 'square' ? 0 : 0.5, now, 0.05);

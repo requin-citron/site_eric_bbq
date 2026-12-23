@@ -413,13 +413,28 @@ function start(root: HTMLElement) {
       bar.classList.toggle('is-low', c.patience / c.max < 0.3);
       li.querySelector<HTMLButtonElement>('[data-act="serve"]')!.disabled = !canServe(s, c);
     }
-    const counts = PRODUCT_IDS.map((id) => {
-      const items = s.stock.filter((x) => x.product === id);
-      if (!items.length) return '';
-      const best = Math.max(...items.map((x) => x.quality));
-      return `${PRODUCTS[id].short} ×${items.length} ${'★'.repeat(stars(best))}`;
-    }).filter(Boolean);
-    set(field('stock'), counts.length ? counts.join(' · ') : 'Rien au chaud pour l’instant.');
+    // Au chaud : une tuile par viande. Nombre, une pastille par pièce (couleur = étoiles), et la demande des clients.
+    const stockEl = $('[data-stock]');
+    const tiles = PRODUCT_IDS.map((id) => {
+      const pieces = s.stock.filter((x) => x.product === id).map((x) => stars(x.quality)).sort((a, b) => b - a);
+      const wanted = s.customers.filter((c) => c.product === id).length;
+      return { id, pieces, wanted };
+    });
+    set(field('stockTotal'), s.stock.length ? `${s.stock.length} pièce${s.stock.length > 1 ? 's' : ''}` : '');
+    rebuild('stock', JSON.stringify(tiles), stockEl, () => tiles.map(({ id, pieces, wanted }) => {
+      const state = !pieces.length ? (wanted ? 'missing' : 'empty') : wanted ? 'wanted' : 'ok';
+      const shown = pieces.slice(0, 6);
+      const pips = shown.map((n) => `<i data-stars="${n}"></i>`).join('') + (pieces.length > shown.length ? `<em>+${pieces.length - shown.length}</em>` : '');
+      const tip = `${PRODUCTS[id].name} : ${pieces.length || 'aucune'} au chaud`
+        + (pieces.length ? ` (${[3, 2, 1].map((n) => [n, pieces.filter((x) => x === n).length]).filter(([, k]) => k).map(([n, k]) => `${k}× ${'★'.repeat(n)}`).join(', ')})` : '')
+        + (wanted ? ` · ${wanted} client${wanted > 1 ? 's' : ''} en attente` : '');
+      return `<li class="gp-tile" data-state="${state}" title="${tip}">
+        <span class="gp-tile-name">${PRODUCTS[id].short}</span>
+        <span class="gp-tile-n">${pieces.length}</span>
+        <span class="gp-tile-pips">${pips}</span>
+        ${wanted ? `<span class="gp-tile-want">${wanted}</span>` : ''}
+      </li>`;
+    }).join(''));
 
     renderMenus();
     set(field('coach'), coach());

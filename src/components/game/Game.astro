@@ -215,7 +215,8 @@ const { saveKey } = Astro.props;
     <section class="gp-sec gp-sheet" data-sheet="stand">
       <h2>Le stand <span class="gp-count" data-f="custCount"></span></h2>
       <ul class="gp-custs" data-customers></ul>
-      <p class="gp-stock"><span>Au chaud :</span> <span data-f="stock"></span></p>
+      <p class="gp-label">Au chaud <span class="gp-stock-total" data-f="stockTotal"></span></p>
+      <ul class="gp-stock" data-stock></ul>
     </section>
   </aside>
 

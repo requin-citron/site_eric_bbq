@@ -160,8 +160,24 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gp-patience span { display: block; height: 100%; background: #9fd18b; transition: width .3s linear; }
 .gp-patience span.is-low { background: #d93a24; }
 .gp-empty { color: var(--muted); font-size: .85rem; }
-.gp-stock { margin: 12px 0 0; font-size: .85rem; }
-.gp-stock > span:first-child { font-family: var(--font-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-size: .75rem; }
+/* Au chaud : une tuile par viande */
+.gp-stock-total { float: right; text-transform: none; letter-spacing: 0; }
+.gp-stock { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.gp-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 6px; border: 1px solid var(--line); background: var(--bg); text-align: center; transition: border-color .2s, opacity .2s; }
+.gp-tile-name { font-family: var(--font-label); font-size: .62rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.gp-tile-n { font-family: var(--font-label); font-size: 1.35rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.gp-tile-pips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; min-height: 7px; }
+.gp-tile-pips i { width: 7px; height: 7px; border-radius: 50%; background: #6b625a; }
+.gp-tile-pips i[data-stars="3"] { background: var(--accent); }
+.gp-tile-pips i[data-stars="2"] { background: #c9a066; }
+.gp-tile-pips em { font-style: normal; font-size: .6rem; color: var(--muted); }
+.gp-tile[data-state="empty"] { opacity: .4; }
+.gp-tile[data-state="wanted"] { border-color: #6fae5b; box-shadow: inset 0 0 0 1px #6fae5b55; }
+.gp-tile[data-state="missing"] { border-color: #8a3324; border-style: dashed; }
+.gp-tile[data-state="missing"] .gp-tile-n { color: #ff7a5c; }
+/* Clients qui attendent cette viande */
+.gp-tile-want { position: absolute; top: -7px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: .62rem; font-weight: 700; line-height: 16px; color: #111; background: #9fd18b; }
+.gp-tile[data-state="missing"] .gp-tile-want { background: #ff7a5c; }
 
 .gp-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
 .gp-item:last-child { border-bottom: 0; }

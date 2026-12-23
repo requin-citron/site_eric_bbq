@@ -188,8 +188,9 @@ describe('la viande', () => {
     expect(G.qualityOf(meat('ribs', 5, 1, 0, over))).toBeCloseTo(expected, 3);
   });
 
-  it('la fumée compte pour 30 % de la note, la brûlure la fait chuter, carbonisée elle ne vaut rien', () => {
-    expect(G.qualityOf(meat('ribs', 2, 0))).toBeCloseTo(0.7, 5);
+  it('la fumée compte pour 60 % de la note, la brûlure la fait chuter, carbonisée elle ne vaut rien', () => {
+    expect(G.qualityOf(meat('ribs', 2, 0))).toBeCloseTo(0.4, 5);
+    expect(G.stars(G.qualityOf(meat('ribs', 2, 0.5)))).toBeLessThan(3); // moitié blanche : une étoile perdue
     expect(G.qualityOf(meat('ribs', 2, 1, 0.2))).toBeCloseTo(0.88, 5);
     expect(G.qualityOf(meat('ribs', 2, 1, 1))).toBe(0);
     expect(G.statusOf(meat('ribs', 2, 1, 1))).toBe('burnt');

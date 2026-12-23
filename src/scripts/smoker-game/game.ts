@@ -214,6 +214,19 @@ export const clockLabel = (s: State) => {
   return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 };
 
+/** Part de la note qui dépend de la fumée prise (moyenne, tant que le cœur est sous 60 °C). */
+export const SMOKE_WEIGHT = 0.6;
+
+/** Fumée moyenne prise par la pièce (0–1), ou -1 si elle n'en a pas encore pris. */
+export function smokeOf(m: Meat): number {
+  return m.smokeW > 0 ? m.smoke / m.smokeW : -1;
+}
+
+/** Couleur d'une fumée (0–1) : mêmes seuils pour la jauge du fumoir et la pastille de chaque pièce. */
+export function smokeColor(q: number): 'none' | 'blue' | 'grey' | 'white' {
+  return q < 0 ? 'none' : q > 0.6 ? 'blue' : q > 0.35 ? 'grey' : 'white';
+}
+
 /** Qualité finale (0–1) si on sort la pièce maintenant. */
 export function qualityOf(m: Meat): number {
   const d = m.temp - PRODUCTS[m.product].target;
@@ -222,7 +235,7 @@ export function qualityOf(m: Meat): number {
     : over <= OVERCOOK.graceUntil ? 1 : 1 - 0.5 * (over - OVERCOOK.graceUntil) / (1 - OVERCOOK.graceUntil);
   const smoke = m.smokeW > 0 ? m.smoke / m.smokeW : 0;
   if (isBurnt(m)) return 0; // brûlée
-  return clamp(done * (0.7 + 0.3 * smoke) * (1 - 0.6 * m.burn));
+  return clamp(done * (1 - SMOKE_WEIGHT + SMOKE_WEIGHT * smoke) * (1 - 0.6 * m.burn));
 }
 
 export type MeatStatus = 'raw' | 'cooking' | 'stall' | 'ready' | 'dry' | 'burnt';

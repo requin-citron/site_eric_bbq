@@ -1,7 +1,7 @@
 // Low & Slow Tycoon : boucle de jeu et interface HTML.
 import {
   BRANCHES, BURN, cookFill, LOG_PACKS, PRODUCTS, PRODUCT_IDS, UPGRADES, ZONE,
-  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, isSellable, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
+  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, isSellable, smokeColor, smokeOf, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
   qualityOf, serve, setVent, slotCount, stars, statusOf, step, toggleLid,
   type MeatStatus, type ProductId, type State, type UpgradeId,
 } from './game';
@@ -296,6 +296,7 @@ function start(root: HTMLElement) {
   };
   const set = (el: Element | null, text: string) => { if (el && el.textContent !== text) el.textContent = text; };
   const euro = (n: number) => `${Math.floor(n)} €`;
+  const SMOKE_TAG = { none: '', blue: 'bleue, parfait', grey: 'moyenne, des étoiles en moins', white: 'blanche, goût amer' } as const;
   const STATUS: Record<MeatStatus, string> = { raw: 'Cru', cooking: 'Cuisson', stall: 'Plateau (stall)', ready: 'À point !', dry: 'Trop cuit', burnt: 'Brûlé !' };
 
   function refresh(force = false) {
@@ -320,7 +321,7 @@ function start(root: HTMLElement) {
     field('gauge').dataset.zone = tz;
     set(field('tempHint'), { cold: 'Trop froid', ok: 'Low & slow', warm: 'Un peu chaud', hot: 'Ça brûle !' }[tz]);
     field('fuel').style.width = `${s.fuel}%`;
-    const smoke = s.smokeQ < 0 ? 'none' : s.smokeQ > 0.6 ? 'blue' : s.smokeQ > 0.35 ? 'grey' : 'white';
+    const smoke = smokeColor(s.smokeQ);
     field('smoke').dataset.smoke = smoke;
     set(field('smokeLabel'), { none: 'Pas de fumée', blue: 'Fumée bleue', grey: 'Fumée grise', white: 'Fumée blanche' }[smoke]);
 
@@ -352,7 +353,7 @@ function start(root: HTMLElement) {
       <li class="gp-slot" data-slot="${i}">
         <div class="gp-slot-head"><strong>${PRODUCTS[m.product].name}</strong><span class="gp-status" data-s="status"></span></div>
         <div class="gp-bar"><span data-s="bar"></span><b data-s="burn" title="Brûlure"></b><i data-s="target"></i></div>
-        <div class="gp-slot-foot"><span data-s="temp"></span><span data-s="q"></span>
+        <div class="gp-slot-foot"><span class="gp-slot-info"><span data-s="temp"></span><span class="gp-msmoke" data-s="msmoke"></span></span><span data-s="q"></span>
           <button type="button" class="btn btn-ghost btn-sm" data-act="pull" data-arg="${i}">Sortir</button></div>
       </li>` : `<li class="gp-slot gp-slot--empty">Emplacement ${i + 1} · vide</li>`).join(''));
     s.slots.forEach((m, i) => {
@@ -365,6 +366,13 @@ function start(root: HTMLElement) {
       set(li.querySelector('[data-s="status"]'), see ? STATUS[st] : 'Couvercle fermé');
       set(li.querySelector('[data-s="temp"]'), see ? `${Math.round(m.temp)}°C / ${p.target}°C à cœur` : `?? °C / ${p.target}°C à cœur`);
       set(li.querySelector('[data-s="q"]'), see && isSellable(m) ? '★'.repeat(stars(qualityOf(m))) : '');
+      // Pastille de fumée : ce que la pièce a pris (la fumée compte pour 60 % de la note)
+      const ms = li.querySelector<HTMLElement>('[data-s="msmoke"]')!;
+      const sq = smokeOf(m);
+      const sc = !see || sq < 0 ? 'none' : sq >= 0.8 ? 'blue' : sq > 0.35 ? 'grey' : 'white';
+      ms.dataset.smoke = sc;
+      set(ms, sc === 'none' ? '' : `Qualité fumée ${Math.round(sq * 100)} %`);
+      ms.title = sc === 'none' ? '' : `Fumée prise : ${SMOKE_TAG[sc]}${m.temp >= 60 ? ' (cœur à plus de 60 °C : elle n’en prend plus)' : ''}`;
       const bar = li.querySelector<HTMLElement>('[data-s="bar"]')!;
       // Jusqu'au repère : la cuisson. Après le repère : la surcuisson, qui file vers le rouge (au bout : poubelle).
       // Le dégradé (bleu → orange au repère → rouge) couvre toute la barre ; on n'en dévoile que la partie cuite.

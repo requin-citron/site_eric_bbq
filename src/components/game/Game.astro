@@ -120,7 +120,7 @@ const { saveKey } = Astro.props;
         <p>Tu reprends le smoker d’Éric pour la fête du village. Le stand ouvre à 11 h. Fais tourner l’affaire, débloque l’arbre de compétences et, en fin de jeu, embauche une équipe qui travaille pour toi.</p>
         <ul>
           <li><strong>Le feu</strong> : remets des bûches et règle le clapet d’air pour garder la chambre entre <strong>105 et 140 °C</strong>. En dessous, la cuisson n’avance presque plus ; au-dessus, la viande brûle. Le fumoir est lourd : il chauffe et refroidit lentement, anticipe.</li>
-          <li><strong>La fumée</strong> : fine et bleue, c’est bon. Blanche et épaisse, elle rend la viande amère : ouvre le clapet.</li>
+          <li><strong>La fumée</strong> : fine et bleue, c’est bon. Blanche et épaisse, elle rend la viande amère : ouvre le clapet. Elle compte beaucoup dans la note.</li>
           <li><strong>La viande</strong> : achète-la crue (bouton « Acheter »), elle part au frigo. Ouvre le couvercle pour poser ou sortir une pièce. Ouvert, il fait chuter la température.</li>
           <li><strong>Le stand</strong> : sors les pièces à point, sers les clients avant qu’ils s’en aillent, puis investis dans l’arbre de compétences. Le jeu n’a pas de fin : à toi de voir jusqu’où tu montes.</li>
         </ul>
@@ -258,7 +258,7 @@ const { saveKey } = Astro.props;
           <li><strong>Remettre une bûche</strong> : clic (ou tape) sur le <strong>foyer</strong> ou sur le <strong>tas de bois</strong>. Le tas montre ton stock.</li>
           <li><strong>Couvercle</strong> : clic sur le <strong>fût</strong> pour l’ouvrir ou le fermer. Ouvert, la température chute.</li>
           <li><strong>Clapet d’air</strong> : fais glisser la <strong>manette à pommeau rouge</strong> posée sur le foyer, vers la gauche pour fermer, vers la droite pour ouvrir. Fermé : le bois dure, la fumée s’encrasse. Ouvert : plus chaud, plus propre, plus gourmand.</li>
-          <li>Vise <strong>105 à 140 °C</strong> et une <strong>fumée fine et bleue</strong>. Blanche et épaisse, elle rend la viande amère : ouvre le clapet.</li>
+          <li>Vise <strong>105 à 140 °C</strong> et une <strong>fumée fine et bleue</strong>. Blanche et épaisse, elle rend la viande amère : ouvre le clapet. La viande prend la fumée tant que son cœur est sous 60 °C ; chaque pièce affiche la qualité de la fumée qu’elle a prise, en % (« qualité fumée » : bleu à partir de 80 %, gris en dessous, rouge sous 35 % : goût amer), et ça pèse 60 % de la note. Attention aux bûches ajoutées sur un foyer déjà plein.</li>
           <li><strong>Trop froid</strong> (sous 105 °C) : la cuisson n’avance presque plus. <strong>Trop chaud</strong> (au-dessus de 140 °C) : une barre rayée noir et rouge, la brûlure, grignote la barre de cuisson par la droite. Une pièce <strong>oubliée</strong> sur la grille après le repère « à point » : sa barre de cuisson continue dans le <strong>rouge</strong> (trop cuite). Si la brûlure <strong>rejoint</strong> la barre de cuisson, ou si la cuisson arrive au bout du rouge, la pièce est <strong>brûlée</strong> : on ne peut que la jeter. Pareil si tu la sors avant <strong>45 % de la barre</strong> : trop crue, elle est invendable et part à la poubelle. Entre 45 % et le repère, elle se vend, mais la note est plus basse. Le repère change selon la viande : les saucisses et le filet laissent très peu de marge une fois à point, l’épaule et la poitrine cuisent longtemps et supportent mal un fumoir trop chaud.</li>
         </ul>
       </section>

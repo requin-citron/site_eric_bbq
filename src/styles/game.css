@@ -120,6 +120,15 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gp-slot--empty { color: var(--muted); font-size: .85rem; border-style: dashed; background: none; }
 .gp-slot-head, .gp-slot-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gp-slot-head strong { font-size: .95rem; }
+/* Pastille de fumée prise par la pièce */
+.gp-slot-info { display: flex; flex-direction: column; gap: 3px; }
+.gp-msmoke { display: inline-flex; align-items: center; gap: 5px; font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.gp-msmoke::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.gp-msmoke[data-smoke="none"] { display: none; }
+.gp-msmoke[data-smoke="blue"] { color: #7fb3e0; }
+.gp-msmoke[data-smoke="grey"] { color: #a8a39c; }
+.gp-msmoke[data-smoke="white"] { color: #ff8a6a; }
+.gp-msmoke[data-smoke="white"]::before { background: #f2efe9; box-shadow: 0 0 0 2px #ff8a6a55; }
 .gp-slot-foot { margin-top: 6px; font-size: .8rem; color: var(--muted); }
 .gp-slot-foot [data-s="q"] { color: var(--accent); margin-left: auto; }
 .gp-status { font-family: var(--font-label); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }

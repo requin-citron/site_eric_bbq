@@ -40,10 +40,10 @@ describe('arrivée des voleurs', () => {
     expect(s.messages.some((m) => m.text.includes('voleur'))).toBe(true);
   });
 
-  it('les voleurs deviennent plus forts à mesure qu’on en bat', () => {
+  it('pas de montée en niveau passive : sans série, un voleur reste niveau 1–2, même après en avoir battu beaucoup', () => {
     const s = phase2();
-    s.thievesBeaten = 12;
-    expect(G.spawnThief(s)!.level).toBeGreaterThanOrEqual(5);
+    s.thievesBeaten = 40; s.clock = 24 * 30; s.streak = 0;
+    for (let i = 0; i < 20; i++) { s.thief = null; expect(G.spawnThief(s)!.level).toBeLessThanOrEqual(2); }
   });
 });
 

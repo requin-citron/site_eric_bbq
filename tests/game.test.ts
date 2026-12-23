@@ -19,7 +19,8 @@ describe('état initial', () => {
   it('démarre à 8 h avec 150 €, 4 emplacements vides et un frigo garni', () => {
     const s = G.createState();
     expect(G.clockLabel(s)).toBe('08:00');
-    expect(G.dayOf(s)).toBe(1);
+    expect(G.dayOf(s)).toBe(0);
+    expect(G.isPrep(s)).toBe(true);
     expect(s.money).toBe(150);
     expect(s.slots).toEqual([null, null, null, null]);
     expect(G.slotCount(s)).toBe(4);
@@ -387,8 +388,28 @@ describe('le stand', () => {
     expect(G.isOpen(s)).toBe(false);
   });
 
+  it('jour 0 : journée de préparation, aucun client, le stand ouvre le jour 1 à 11 h', () => {
+    const s = G.createState();
+    vi.spyOn(Math, 'random').mockReturnValue(0); // arrivée garantie si ouvert
+    run(s, 15.9); // jusqu'à 23 h 54 du jour 0
+    expect(s.customers).toHaveLength(0);
+    expect(G.isOpen(s)).toBe(false);
+    expect(s.messages.some((m) => /préparation/.test(m.text))).toBe(true);
+    run(s, 11.2); // jour 1, 11 h passées
+    expect(G.dayOf(s)).toBe(1);
+    expect(G.isOpen(s)).toBe(true);
+  });
+
+  it('les vieilles sauvegardes (sans jour de préparation) ouvrent normalement', () => {
+    const s = G.createState();
+    delete s.prepUntil;
+    s.clock = 12;
+    expect(G.isOpen(s)).toBe(true);
+  });
+
   it('les clients arrivent quand le stand est ouvert', () => {
     const s = G.createState();
+    s.prepUntil = 0;
     s.clock = 11;
     run(s, 6);
     expect(s.customers.length + s.lost).toBeGreaterThan(0);
@@ -396,6 +417,7 @@ describe('le stand', () => {
 
   it('ferme à 22 h, renvoie la file et annonce la recette du jour', () => {
     const s = G.createState();
+    s.prepUntil = 0;
     s.clock = 21.99; s.dayEarned = 321;
     s.customers.push({ id: 9, product: 'ribs', patience: 3, max: 3.5 });
     G.step(s, 0.02);
@@ -543,7 +565,7 @@ describe('automatisation (employés)', () => {
     seedRandom(11);
     const s = auto();
     s.upg.apprenti = s.upg.second = s.upg.serveur = true;
-    s.clock = 9; s.money = 300;
+    s.clock = 9; s.money = 300; s.prepUntil = 0;
     run(s, 24, keepFire);
     expect(s.served).toBeGreaterThan(5);
     expect(s.totalEarned).toBeGreaterThan(200);

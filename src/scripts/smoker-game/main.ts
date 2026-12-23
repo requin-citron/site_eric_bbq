@@ -1,7 +1,7 @@
 // Low & Slow Tycoon : boucle de jeu et interface HTML.
 import {
   BRANCHES, BURN, cookFill, LOG_PACKS, PRODUCTS, PRODUCT_IDS, UPGRADES, ZONE,
-  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, isSellable, SMOKE_UNTIL, smokeColor, smokeOf, tookNoSmoke, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
+  addLog, buyLogs, buyMeat, buyUpgrade, canServe, clockLabel, isPrep, isSellable, SMOKE_UNTIL, smokeColor, smokeOf, tookNoSmoke, createState, dayOf, isOpen, loadMeat, nodeState, pullMeat,
   qualityOf, serve, setVent, slotCount, stars, statusOf, step, toggleLid,
   type MeatStatus, type ProductId, type State, type UpgradeId,
 } from './game';
@@ -304,7 +304,7 @@ function start(root: HTMLElement) {
     // Barre du haut
     set(field('day'), `Jour ${dayOf(s)}`);
     set(field('clock'), clockLabel(s));
-    set(field('open'), isOpen(s) ? 'Stand ouvert' : 'Stand fermé');
+    set(field('open'), isOpen(s) ? 'Stand ouvert' : isPrep(s) ? 'Préparation' : 'Stand fermé');
     field('open').classList.toggle('is-open', isOpen(s));
     set(field('money'), euro(s.money));
     set(field('rep'), '★'.repeat(Math.round(s.rep)) + '☆'.repeat(5 - Math.round(s.rep)));
@@ -397,14 +397,14 @@ function start(root: HTMLElement) {
     field('custCountM').classList.toggle('is-hot', s.customers.some((c) => canServe(s, c)));
     // Téléphone : le tiroir de la grille s'ouvre tout seul avec le couvercle, et se referme avec lui
     if (s.lid !== lastLid) { lastLid = s.lid; setSheet(s.lid ? 'grid' : sheet === 'grid' ? null : sheet); }
-    rebuild('customers', s.customers.map((c) => c.id).join(',') || (isOpen(s) ? 'empty-open' : 'empty-closed'), custEl, () => s.customers.length
+    rebuild('customers', s.customers.map((c) => c.id).join(',') || (isOpen(s) ? 'empty-open' : isPrep(s) ? 'empty-prep' : 'empty-closed'), custEl, () => s.customers.length
       ? s.customers.map((c) => `
         <li class="gp-cust" data-cust="${c.id}">
           <span class="gp-cust-name">${PRODUCTS[c.product].name}</span>
           <span class="gp-patience"><span data-s="patience"></span></span>
           <button type="button" class="btn btn-primary btn-sm" data-act="serve" data-arg="${c.id}">Servir</button>
         </li>`).join('')
-      : `<li class="gp-empty">${isOpen(s) ? 'Personne pour l’instant.' : 'Le stand ouvre de 11 h à 22 h. Profites-en pour lancer les grosses pièces.'}</li>`);
+      : `<li class="gp-empty">${isOpen(s) ? 'Personne pour l’instant.' : isPrep(s) ? 'Jour 0, journée de préparation : pas de clients aujourd’hui. Le stand ouvre demain à 11 h, lance tes premières pièces.' : 'Le stand ouvre de 11 h à 22 h. Profites-en pour lancer les grosses pièces.'}</li>`);
     for (const c of s.customers) {
       const li = custEl.querySelector(`[data-cust="${c.id}"]`);
       if (!li) continue;

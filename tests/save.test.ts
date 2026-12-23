@@ -99,7 +99,7 @@ describe('historique pour remonter le temps', () => {
     const s = G.createState();
     s.clock = 24 + 14;
     pushSnapshot(history, s);
-    expect(snapLabel(history[0])).toBe('Jour 2 · 14:00');
+    expect(snapLabel(history[0])).toBe('Jour 1 · 14:00'); // le jour 0 est la préparation
   });
 
   it('l’historique survit au rechargement', () => {

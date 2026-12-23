@@ -58,6 +58,7 @@ describe('références figées', () => {
   it('déroulé d’une journée de référence (actions fixes, hasard fixé)', () => {
     seedRandom(2024);
     const s = G.createState();
+    s.prepUntil = 0; // journée de référence = une journée d'ouverture normale (sans le jour 0 de préparation)
     const trace: string[] = [];
     // Script : on allume, on charge à 9 h, on entretient le feu, on sort et on sert.
     G.addLog(s); G.addLog(s);

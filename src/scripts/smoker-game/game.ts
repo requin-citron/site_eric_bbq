@@ -147,7 +147,9 @@ export type Tone = 'info' | 'good' | 'warn' | 'bad';
 export interface Message { text: string; tone: Tone }
 
 export interface State {
-  clock: number;    // heures depuis le jour 1 à 00:00
+  clock: number;    // heures depuis le jour 0 à 00:00
+  /** Jour 0 d'une nouvelle partie : préparation, le stand reste fermé jusqu'à cette heure (absent des vieilles sauvegardes). */
+  prepUntil?: number;
   money: number;
   rep: number;      // 0–5
   logs: number;
@@ -192,7 +194,7 @@ export interface State {
 
 export function createState(): State {
   return {
-    clock: 8, money: 150, rep: 2.5, logs: 8, fuel: 0, freshLog: 0, vent: 0.5, lid: false,
+    clock: 8, prepUntil: 24, money: 150, rep: 2.5, logs: 8, fuel: 0, freshLog: 0, vent: 0.5, lid: false,
     temp: AMBIENT, intensity: 0, smokeQ: -1,
     slots: [null, null, null, null], stock: [], customers: [],
     upg: { oak: false, insul: false, commis: false, probe: false, racks1: false, racks2: false, word: false, totem: false, sauce: false, apprenti: false, second: false, serveur: false },
@@ -207,8 +209,10 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const say = (s: State, text: string, tone: Tone = 'info') => s.messages.push({ text, tone });
 
 export const hourOf = (s: State) => s.clock % 24;
-export const dayOf = (s: State) => Math.floor(s.clock / 24) + 1;
-export const isOpen = (s: State) => { const h = hourOf(s); return h >= 11 && h < 22; };
+export const dayOf = (s: State) => Math.floor(s.clock / 24);
+/** Jour 0 : journée de préparation, sans clients, pour lancer les premières cuissons tranquillement. */
+export const isPrep = (s: State) => s.clock < (s.prepUntil ?? 0);
+export const isOpen = (s: State) => { const h = hourOf(s); return !isPrep(s) && h >= 11 && h < 22; };
 export const clockLabel = (s: State) => {
   const h = hourOf(s);
   return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
@@ -472,16 +476,17 @@ export const THIEF_TIME = 1.5;
 /* ---------- Série de victoires (killstreak) ---------- */
 
 /**
- * Les trois boss de fin de série. Précision exigée : `required` à puissance 0, puis −26 points
- * à puissance maximale (s'entraîner au dojo paie). `chart` : niveau de la partition.
+ * Les trois boss de fin de série. Précision exigée : `required` à puissance 0, puis −16 points
+ * à puissance maximale (s'entraîner au dojo paie) : 72 / 74 / 77 %, au-dessus des meilleurs voleurs (≈ 69 %).
+ * `chart` : niveau de la partition. `notes` : combats longs (≈ 22 à 28 s).
  */
 export const BOSSES: Record<number, { name: string; subtitle: string; level: number; chart: number; required: number; notes: number }> = {
-  8: { name: 'Le Parrain du Marché Noir', subtitle: 'Boss 1 sur 3', level: 7, chart: 3, required: 0.78, notes: 16 },
-  9: { name: 'L’Inspecteur des Fraudes', subtitle: 'Boss 2 sur 3', level: 8, chart: 3, required: 0.82, notes: 20 },
-  10: { name: 'L’U.R.S.S.A.F.', subtitle: 'Boss final · Union pour le Recouvrement des Saucisses, Sauces Agricoles et Fumées', level: 10, chart: 4, required: 0.86, notes: 24 },
+  8: { name: 'Le Parrain du Marché Noir', subtitle: 'Boss 1 sur 3', level: 7, chart: 3, required: 0.88, notes: 28 },
+  9: { name: 'L’Inspecteur des Fraudes', subtitle: 'Boss 2 sur 3', level: 8, chart: 3, required: 0.9, notes: 30 },
+  10: { name: 'L’U.R.S.S.A.F.', subtitle: 'Boss final · Union pour le Recouvrement des Saucisses, Sauces Agricoles et Fumées', level: 10, chart: 4, required: 0.93, notes: 36 },
 };
-/** Bonus de précision des boss à puissance maximale (−26 points). */
-export const BOSS_POWER_BONUS = 0.26;
+/** Bonus de précision des boss à puissance maximale (−16 points). */
+export const BOSS_POWER_BONUS = 0.16;
 export type StreakRewardId = 'tournee' | 'garde' | 'billets' | 'bombe';
 /** Récompenses automatiques, débloquées en atteignant la série indiquée. */
 export const STREAK_REWARDS: { at: number; id: StreakRewardId; name: string; desc: string }[] = [
@@ -500,9 +505,9 @@ export const nextBoss = (s: State) => (s.streak >= 7 && s.streak < NUKE_STREAK ?
 
 export function spawnThief(s: State): Thief | null {
   const boss = nextBoss(s);
-  const base = Math.max(1, Math.min(5, 1 + Math.floor(Math.random() * 2) + Math.floor(s.thievesBeaten / 3)));
-  // La série durcit les voleurs : +1 niveau toutes les 2 victoires d'affilée, au-delà du niveau 5
-  const level = boss ? BOSSES[boss].level : Math.min(9, base + Math.floor(s.streak / 2));
+  // Le niveau ne dépend que de la série en cours (pas du temps qui passe ni des victoires passées) :
+  // niv. 1–2 sans série, +1 par victoire d'affilée (7–8 juste avant le premier boss). Une défaite remet à zéro.
+  const level = boss ? BOSSES[boss].level : Math.min(9, 1 + Math.floor(Math.random() * 2) + s.streak);
   const targets: ThiefTarget[] = ['cash'];
   if (s.stock.length) targets.push('stock', 'stock');
   if (s.slots.some(Boolean)) targets.push('grill');
@@ -624,7 +629,7 @@ export function fightSetup(s: State) {
     style: fightStyle(s),
     chartLevel: clamp(Math.max(Math.round(1 + gap * 0.75), chartFloor), 0, 4),
     required: clamp(0.6 + 0.06 * gap, reqFloor, 0.85),
-    notes: 6 + 2 * Math.min(t.level, 7),
+    notes: Math.round(8 + 2.5 * Math.min(t.level, 7)), // de ≈ 11 s (niv. 1) à ≈ 20 s (niv. 7 et plus)
   };
 }
 
@@ -779,12 +784,13 @@ export function step(s: State, dh: number) {
   }
 
   // Fermeture du stand
-  if (prevHour < 22 && hour >= 22) {
+  if (prevHour < 22 && hour >= 22 && isPrep(s)) say(s, 'Fin de la préparation : demain, le stand ouvre à 11 h. Aie des pièces prêtes !', 'info');
+  else if (prevHour < 22 && hour >= 22) {
     say(s, `Fin du jour ${dayOf(s)} : +${s.dayEarned} € encaissés.`, 'info');
     s.dayEarned = 0;
     s.customers = [];
   }
-  if (prevHour < 11 && hour >= 11) say(s, `Jour ${dayOf(s)} : le stand ouvre !`, 'info');
+  if (prevHour < 11 && hour >= 11 && !isPrep(s)) say(s, `Jour ${dayOf(s)} : le stand ouvre !`, 'info');
 
   // Le commis
   s.commisCooldown = Math.max(0, s.commisCooldown - dh);

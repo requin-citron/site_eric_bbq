@@ -72,11 +72,15 @@ describe('série', () => {
     expect(s.billets).toBe(false);
   });
 
-  it('chaque victoire durcit le voleur suivant, au-delà du niveau 5', () => {
-    const s = phase2();
-    s.thievesBeaten = 30; // voleurs de base au niveau 5
-    s.streak = 6;
-    expect(G.spawnThief(s)!.level).toBe(8);
+  it('chaque victoire d’affilée durcit le voleur suivant (+1 niveau)', () => {
+    const lvl = (streak: number, r: number) => {
+      const s = phase2(); s.streak = streak;
+      vi.spyOn(Math, 'random').mockReturnValue(r);
+      const l = G.spawnThief(s)!.level; vi.restoreAllMocks(); return l;
+    };
+    expect([lvl(0, 0), lvl(0, 0.99)]).toEqual([1, 2]);
+    expect(lvl(3, 0)).toBe(4);
+    expect([lvl(6, 0), lvl(6, 0.99)]).toEqual([7, 8]);
   });
 
   it('la série relève le seuil plancher et la difficulté de la partition', () => {
@@ -108,17 +112,30 @@ describe('boss et bombe', () => {
     expect(last.name).toContain('U.R.S.S.A.F.');
   });
 
-  it('les boss suivent la puissance de combat : de 78–86 % à puissance 0, jusqu’à 52–60 % au maximum', () => {
+  it('les boss suivent la puissance de combat : de 88–93 % à puissance 0, jusqu’à 72–77 % au maximum', () => {
     const weak = phase2(false);            // aucune discipline
     const strong = phase2(true);           // tout au niveau 5
-    const expected: Record<number, [number, number, number]> = { 8: [3, 0.78, 0.52], 9: [3, 0.82, 0.56], 10: [4, 0.86, 0.60] };
+    const expected: Record<number, [number, number, number]> = { 8: [3, 0.88, 0.72], 9: [3, 0.9, 0.74], 10: [4, 0.93, 0.77] };
     for (const b of [8, 9, 10]) {
       for (const s of [weak, strong]) { s.streak = b - 1; s.thief = null; G.spawnThief(s); }
       const fw = G.fightSetup(weak), fs = G.fightSetup(strong);
       expect(fw.chartLevel).toBe(expected[b][0]);
       expect(fw.required).toBeCloseTo(expected[b][1], 5);
       expect(fs.required).toBeCloseTo(expected[b][2], 5);
-      expect(fs.notes).toBeGreaterThanOrEqual(16);
+      expect(fs.notes).toBeGreaterThanOrEqual(28);
+    }
+  });
+
+  it('à puissance maximale, chaque boss est plus exigeant et plus long que le meilleur voleur', () => {
+    const s = phase2(true);
+    s.streak = 6; s.thief = null; G.spawnThief(s);
+    s.thief!.level = 8; // le pire voleur ordinaire possible (série de 6, tirage haut)
+    const hl = G.fightSetup(s);
+    for (const b of [8, 9, 10]) {
+      s.streak = b - 1; s.thief = null; G.spawnThief(s);
+      const f = G.fightSetup(s);
+      expect(f.required).toBeGreaterThan(hl.required);
+      expect(f.notes).toBeGreaterThan(hl.notes);
     }
   });
 

@@ -153,12 +153,17 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px;
 .gp-slot[data-status="burnt"] .gp-status { color: #ff5a3c; }
 .gp-slot[data-status="burnt"] .gp-bar span { background: #3a2a24; }
 
-.gp-cust { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); }
-.gp-cust-name { font-weight: 600; font-size: .9rem; }
-.gp-cust .btn { grid-row: span 2; }
-.gp-patience { height: 4px; background: #26221f; }
-.gp-patience span { display: block; height: 100%; background: #9fd18b; transition: width .3s linear; }
-.gp-patience span.is-low { background: #d93a24; }
+/* Client : nom et barre de patience à gauche, bouton « Servir » à droite */
+.gp-cust { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name btn' 'pat btn'; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); }
+.gp-cust-name { grid-area: name; font-weight: 600; font-size: .9rem; }
+.gp-cust .gp-patience { grid-area: pat; }
+.gp-cust .btn { grid-area: btn; width: auto; min-width: 96px; justify-content: center; }
+.gp-patience { height: 6px; background: #26221f; border-radius: 3px; overflow: hidden; }
+.gp-patience span { display: block; height: 100%; background: #9fd18b; transition: width .3s linear, background-color .3s; }
+.gp-patience span.is-mid { background: #f0a640; }
+.gp-patience span.is-low { background: #e0452c; animation: pat-blink .7s ease-in-out infinite; }
+@keyframes pat-blink { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .gp-patience span.is-low { animation: none; } }
 .gp-empty { color: var(--muted); font-size: .85rem; }
 /* Au chaud : une tuile par viande */
 .gp-stock-total { float: right; text-transform: none; letter-spacing: 0; }

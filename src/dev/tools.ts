@@ -51,7 +51,7 @@ export const SCENARIOS: Record<string, () => State> = {
   'Début de partie': () => G.createState(),
   'Stand ouvert, feu en place': () => {
     const s = G.createState();
-    s.clock = 11.5; s.fuel = 60; s.temp = 122; s.logs = 12;
+    s.clock = 24 + 11.5; s.fuel = 60; s.temp = 122; s.logs = 12; // jour 1 : après la préparation
     placeMeat(s, 'ribs', 60); placeMeat(s, 'saucisses', 70); placeMeat(s, 'poitrine', 85); placeMeat(s, 'filet', 40);
     spawnCustomer(s, 'saucisses'); spawnCustomer(s, 'ribs');
     s.stock.push({ uid: s.nextId++, product: 'saucisses', quality: 0.9, age: 0 });
@@ -66,7 +66,7 @@ export const SCENARIOS: Record<string, () => State> = {
   },
   'Faillite imminente': () => {
     const s = G.createState();
-    s.clock = 15; s.money = 1; s.logs = 0; s.fuel = 2; s.temp = 60;
+    s.clock = 24 + 15; s.money = 1; s.logs = 0; s.fuel = 2; s.temp = 60;
     s.fridge = { saucisses: 0, filet: 0, ribs: 0, poitrine: 0, epaule: 0 };
     return s;
   },
@@ -88,7 +88,7 @@ export const SCENARIOS: Record<string, () => State> = {
   },
   'Nuit, stand fermé': () => {
     const s = G.createState();
-    s.clock = 23; s.fuel = 40; s.temp = 115; placeMeat(s, 'epaule', 66);
+    s.clock = 24 + 23; s.fuel = 40; s.temp = 115; placeMeat(s, 'epaule', 66);
     return s;
   },
 };
@@ -109,8 +109,9 @@ export const SECTIONS: Section[] = [
       act('×16', (api) => api.setSpeed(16), 'Vitesse réservée au test'),
       act('×32', (api) => api.setSpeed(32), 'Vitesse réservée au test'),
       { kind: 'number', label: 'Heure', min: 0, max: 23.99, step: 0.25, get: (s) => +G.hourOf(s).toFixed(2), set: setHour },
-      edit('Aller à 10 h 55 (ouverture)', (s) => setHour(s, 10.9)),
-      edit('Aller à 21 h 55 (fermeture)', (s) => setHour(s, 21.9)),
+      // Ouverture / fermeture : si on est encore au jour 0 (préparation), on passe au jour 1
+      edit('Aller à 10 h 55 (ouverture)', (s) => { if (G.isPrep(s)) s.clock = s.prepUntil ?? 24; setHour(s, 10.9); }),
+      edit('Aller à 21 h 55 (fermeture)', (s) => { if (G.isPrep(s)) s.clock = s.prepUntil ?? 24; setHour(s, 21.9); }),
       edit('Avancer de 1 h', (s) => advance(s, 1)),
       edit('Avancer de 6 h', (s) => advance(s, 6)),
       edit('Avancer de 24 h', (s) => advance(s, 24)),

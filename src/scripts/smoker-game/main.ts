@@ -411,6 +411,7 @@ function start(root: HTMLElement) {
       const bar = li.querySelector<HTMLElement>('[data-s="patience"]')!;
       bar.style.width = `${(c.patience / c.max) * 100}%`;
       bar.classList.toggle('is-low', c.patience / c.max < 0.3);
+      bar.classList.toggle('is-mid', c.patience / c.max >= 0.3 && c.patience / c.max <= 0.5);
       li.querySelector<HTMLButtonElement>('[data-act="serve"]')!.disabled = !canServe(s, c);
     }
     // Au chaud : une tuile par viande. Nombre, une pastille par pièce (couleur = étoiles), et la demande des clients.

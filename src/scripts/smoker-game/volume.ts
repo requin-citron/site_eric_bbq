@@ -20,3 +20,13 @@ export function setVolume(v: number) {
 
 /** Prévient quand le volume change (pour les sons qui jouent en continu). */
 export function onVolume(f: (v: number) => void) { listeners.add(f); }
+
+/** Bruits de fond (foule, fête, annonces du forain) : on peut les couper sans couper le reste. */
+const BG_KEY = 'low-slow-ambiance';
+let background = true;
+try { background = localStorage.getItem(BG_KEY) !== '0'; } catch { /* activés par défaut */ }
+export const getBackground = () => background;
+export function setBackground(on: boolean) {
+  background = on;
+  try { localStorage.setItem(BG_KEY, on ? '1' : '0'); } catch { /* idem */ }
+}

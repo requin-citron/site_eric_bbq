@@ -72,7 +72,7 @@ Les tests ([Vitest](https://vitest.dev)) sont dans `tests/` :
 | `tests/regression.test.ts`  | Non-régression : un joueur automatique doit encaisser 2 500 € en moins d’une heure, l’automatisation reste de la fin de jeu, ne rien faire ne rapporte rien ; constantes d’équilibrage et déroulé d’une journée de référence figés dans `tests/__snapshots__/` |
 | `tests/dev-tools.test.ts`   | Chaque outil et chaque scénario du banc de test `/dev/` fonctionne |
 | `tests/thieves.test.ts`     | Phase 2 : arrivée des voleurs, butin (plafonné), vol, combat (difficulté selon ton niveau), récompense |
-| `tests/streak.test.ts`      | Série de victoires : récompenses automatiques (3, 5, 7), durcissement, boss (8, 9, 10) et poids de la puissance, bombe et fin de partie, compétence « Story Insta » (appeler un voleur) |
+| `tests/streak.test.ts`      | Série de victoires : récompenses automatiques (3, 5 : rabatteur, 7), durcissement, boss (8, 9, 10) et poids de la puissance, bombe et fin de partie, compétence « Story Insta » (appeler un voleur) |
 | `tests/fair.test.ts`        | Chamboule-tout : pyramide, chute des boîtes (cascade, ricochets), précision du lancer, gains, mises, espérance de gain défavorable au joueur moyen, code secret (20 000 €, une fois par partie) |
 | `tests/tutorial.test.ts`    | Tutos guidés : étapes complètes, cibles existantes (interface et objets 3D), la phase 2 couvre voleurs, dojo, série, boss et bombe |
 | `tests/dojo.test.ts`        | Voie du combattant : second arbre, inscriptions, cours, niveaux ; partitions de rythme (tempo, densité, difficulté croissante, finisher), jugement, précision, lettres, animations de chaque technique |
@@ -107,6 +107,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 | `low-slow-tycoon-quality`    | Qualité graphique choisie                       |
 | `dojo-muted`                 | Son coupé ou non (tout le jeu)                  |
 | `low-slow-volume`            | Volume général, de 0 à 1 (tout le jeu)          |
+| `low-slow-ambiance`          | Bruits de fond (foule, forain) activés ou non   |
 | `vent-hint-done`             | Manette du clapet déjà utilisée (fin de l’indice qui clignote) |
 | `low-slow-tuto-base`, `low-slow-tuto-phase2` | Tutos déjà vus (localStorage) : ils ne se relancent plus tout seuls |
 
@@ -115,7 +116,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 | Quoi                                  | Fichier                                     |
 | :------------------------------------ | :------------------------------------------ |
 | Textes, liens, e-mail, menu           | `src/data/site.ts`                          |
-| Jeu : ambiance sonore (fond, forain, grésillement, caisse) | `ambience.ts` (volumes, fréquence des annonces) ; fichiers dans `public/sounds/` |
+| Jeu : ambiance sonore (fond, forain, grésillement, caisse, rabatteur) | `ambience.ts` (volumes, fréquence des annonces) ; fichiers dans `public/sounds/` |
 | Photos                                | `src/assets/photos/`                        |
 | Logo                                  | `src/assets/brand/logo.png`                 |
 | Couleurs, polices, style « Fumoir »   | `src/styles/theme.css`                      |

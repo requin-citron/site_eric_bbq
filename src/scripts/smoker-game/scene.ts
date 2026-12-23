@@ -31,6 +31,8 @@ const SLOT_Z = [0.24, -0.26];
 const TABLE = new THREE.Vector3(3.1, 0, 0.7);
 const QUEUE = (i: number) => new THREE.Vector3(4.05 + i * 0.3, 0, 0.7 + i * 0.85);
 const ARRIVE = new THREE.Vector3(9, 0, 7);
+/** Le rabatteur : devant la file des clients, côté joueur. */
+const BARKER_POS = new THREE.Vector3(3.4, 0, 2.0);
 const LEAVE = new THREE.Vector3(9, 0, -5);
 
 const RAW = new THREE.Color(0xc97a72);
@@ -97,6 +99,7 @@ export class SmokerScene {
   private thiefLeaving = false;
   private embers: Puff[] = [];
   private staff: { id: 'apprenti' | 'second' | 'serveur'; g: THREE.Group; baseRot: number }[] = [];
+  private barker!: { g: THREE.Group; horn: THREE.Group };
   private emberTimer = 0;
   private smokeCloud!: Cloud;
   private emberCloud!: Cloud;
@@ -156,6 +159,7 @@ export class SmokerScene {
 
     this.buildWorkLamp();
     this.buildStaff();
+    this.buildBarker();
     this.decor = new FeteSquare(true);
     this.scene.add(this.decor.group);
     this.buildGround();
@@ -520,6 +524,49 @@ export class SmokerScene {
       this.scene.add(g);
       this.staff.push({ id: sp.id, g, baseRot: sp.rot });
     });
+  }
+
+  /**
+   * Le rabatteur (récompense de série) : veste rouge, canotier, mégaphone à la bouche,
+   * en tête de la file des clients, tourné vers la foule qui arrive.
+   */
+  private buildBarker() {
+    const g = makeFigure(4321);
+    const body = g.children[1] as THREE.Mesh;
+    body.material = new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.7 });
+    // Canotier
+    const straw = new THREE.MeshStandardMaterial({ color: 0xe3c27a, roughness: 0.85 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 20), straw);
+    brim.position.y = 1.79;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 18), straw);
+    crown.position.y = 1.85;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.035, 18), new THREE.MeshStandardMaterial({ color: 0x1b1b1b }));
+    band.position.y = 1.82;
+    // Mégaphone : pavillon rouge et blanc, pointé vers l'avant (+z), tenu à la bouche
+    const horn = new THREE.Group();
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.05, 0.36, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0xf2efe9, roughness: 0.5, side: THREE.DoubleSide }));
+    bell.rotation.x = Math.PI / 2;
+    bell.position.z = 0.18;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.018, 8, 22), new THREE.MeshStandardMaterial({ color: 0xd93a24, roughness: 0.5 }));
+    rim.position.z = 0.36;
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8), new THREE.MeshStandardMaterial({ color: 0x23262b }));
+    grip.position.set(0, -0.08, 0.1);
+    horn.add(bell, rim, grip);
+    horn.position.set(0.02, 1.64, 0.1);
+    // Bras levé qui tient le mégaphone
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.42, 8), new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.7 }));
+    arm.position.set(0.17, 1.45, 0.12);
+    arm.rotation.set(-1.05, 0, 0.35);
+    g.add(brim, crown, band, horn, arm);
+    g.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; o.userData.label = 'Rabatteur : il fait venir les clients tant que tu ne perds pas face à un voleur'; o.userData.pick = { action: 'none' }; });
+    // Devant la file, côté caméra (visible sans tourner la vue, hors du panneau « Série »),
+    // tourné vers les gens qui arrivent
+    g.position.copy(BARKER_POS);
+    g.rotation.y = Math.atan2(ARRIVE.x - BARKER_POS.x, ARRIVE.z - BARKER_POS.z);
+    g.visible = false;
+    g.userData.flingable = true;
+    this.scene.add(g);
+    this.barker = { g, horn };
   }
 
   /** Baladeuse sur un mât à côté du fumoir : on y voit clair pour bosser la nuit. */
@@ -933,6 +980,16 @@ export class SmokerScene {
       m.g.rotation.y = m.baseRot + Math.sin(t * 0.7 + i * 2) * 0.35; // ils jettent un œil autour d'eux
     });
     this.decor.update(wdt, wt, isOpen(s));
+    // Le rabatteur : il balaie la foule du regard et brandit son mégaphone au rythme de ses annonces
+    const bk = this.barker;
+    bk.g.visible = !!s.rabatteur;
+    if (bk.g.visible) {
+      const base = Math.atan2(ARRIVE.x - BARKER_POS.x, ARRIVE.z - BARKER_POS.z);
+      bk.g.rotation.y = base + Math.sin(wt * 0.9) * 0.55;
+      const shout = Math.max(0, Math.sin(wt * 3.2)) ** 2;
+      bk.horn.rotation.x = -0.15 - shout * 0.25; // il lève le pavillon quand il crie
+      bk.g.position.y = shout * 0.03;
+    }
 
     // Feu
     const I = s.intensity;

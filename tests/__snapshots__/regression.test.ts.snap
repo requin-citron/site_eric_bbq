@@ -77,7 +77,6 @@ exports[`références figées > constantes d’équilibrage 1`] = `
   "start": {
     "bestStreak": 0,
     "billets": false,
-    "bodyguard": false,
     "clock": 8,
     "commisCooldown": 0,
     "customers": [],
@@ -126,6 +125,7 @@ exports[`références figées > constantes d’équilibrage 1`] = `
     "phase2Seen": false,
     "playSeconds": 0,
     "prepUntil": 24,
+    "rabatteur": false,
     "rep": 2.5,
     "served": 0,
     "slots": [

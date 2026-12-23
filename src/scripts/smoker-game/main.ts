@@ -10,7 +10,7 @@ import { setupDojo } from './dojo-ui';
 import { setupTutorial } from './tutorial';
 import { setupFair } from './fair-ui';
 import { Ambience } from './ambience';
-import { getVolume, setVolume } from './volume';
+import { getBackground, getVolume, setBackground, setVolume } from './volume';
 import { BOSSES, BOSS_POWER_BONUS, COMBAT, INSTA, buyInsta, callThief, canCallThief, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { DEFAULT_KEY, SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
@@ -187,9 +187,11 @@ function start(root: HTMLElement) {
   const syncVolumeUi = () => {
     volumeInput.value = String(Math.round(getVolume() * 100));
     volumeInput.disabled = dojo.isMuted();
+    $<HTMLInputElement>('[data-background]').checked = getBackground();
     set(field('volumeOut'), `${Math.round(getVolume() * 100)} %`);
   };
   volumeInput.addEventListener('input', () => { setVolume(Number(volumeInput.value) / 100); syncVolumeUi(); });
+  $<HTMLInputElement>('[data-background]').addEventListener('change', (e) => setBackground((e.target as HTMLInputElement).checked));
 
   // Le clapet se règle en faisant glisser la manette sur le foyer (3D)
   scene.onVent = (v) => { setVent(s, v); refresh(true); };
@@ -802,7 +804,7 @@ function start(root: HTMLElement) {
     ambience.update(dt, {
       open: isOpen(s), mode: scene.mode, paused: speed === 0, muted: dojo.isMuted(),
       sizzle: s.lid && s.slots.some(Boolean),
-      rabatteur: s.rabatteur,
+      rabatteur: s.rabatteur, background: getBackground(),
     });
     requestAnimationFrame(frame);
   }

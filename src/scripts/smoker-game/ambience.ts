@@ -12,23 +12,26 @@ export interface AmbienceInput {
   sizzle: boolean;    // couvercle ouvert avec de la viande sur la grille
   muted: boolean;
   rabatteur?: boolean; // récompense de série : le rabatteur harangue la foule en continu
+  background?: boolean; // bruits de fond activés (Réglages) ; absent = oui
 }
 
 /** Volume visé de chaque couche, selon la situation (fonction pure, testée). */
 export function ambienceTargets(i: AmbienceInput) {
   // Ambiance de la place uniquement : coupée au dojo, en combat, au chamboule-tout et pendant la bombe
   const duck = i.muted || i.mode !== 'square' ? 0 : i.paused ? 0.55 : 1;
+  const bg = i.background === false ? 0 : 1;
   return {
     beds: {
-      foule: (i.open ? 0.55 : 0.12) * duck,
-      fete: (i.open ? 0.3 : 0) * duck,
-      calme: (i.open ? 0 : 0.5) * duck,
+      // Fond volontairement discret (ça lasse vite) ; coupable dans les Réglages
+      foule: (i.open ? 0.4 : 0.09) * duck * bg,
+      fete: (i.open ? 0.2 : 0) * duck * bg,
+      calme: (i.open ? 0 : 0.36) * duck * bg,
       rabatteur: (i.rabatteur ? 0.6 : 0) * duck,
     } as Record<BedId, number>,
     sizzle: i.sizzle && i.mode === 'square' && !i.muted ? 0.55 : 0,
     // Le forain n'annonce que pendant que le manège tourne, sur la place, jeu en marche
     // (pas d'annonce du forain pendant que le rabatteur crie : on ne les entendrait pas l'un l'autre)
-    announcer: i.open && i.mode === 'square' && !i.paused && !i.muted && !i.rabatteur,
+    announcer: i.open && i.mode === 'square' && !i.paused && !i.muted && !i.rabatteur && i.background !== false,
   };
 }
 

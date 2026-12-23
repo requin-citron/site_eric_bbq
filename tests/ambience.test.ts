@@ -6,7 +6,7 @@ const base: AmbienceInput = { open: true, mode: 'square', paused: false, sizzle:
 describe('ambiance sonore', () => {
   it('stand ouvert : la foule et la fête, et le forain annonce au micro', () => {
     const t = ambienceTargets(base);
-    expect(t.beds.foule).toBeGreaterThan(0.4);
+    expect(t.beds.foule).toBeGreaterThan(0.3);
     expect(t.beds.fete).toBeGreaterThan(0);
     expect(t.beds.calme).toBe(0);
     expect(t.announcer).toBe(true);
@@ -39,5 +39,15 @@ describe('ambiance sonore', () => {
     expect(t.beds.foule).toBeLessThan(ambienceTargets(base).beds.foule);
     expect(t.beds.foule).toBeGreaterThan(0);
     expect(t.announcer).toBe(false);
+  });
+});
+
+describe('bruits de fond coupés (Réglages)', () => {
+  it('plus de foule ni de forain, mais la viande et le rabatteur restent', () => {
+    const t = ambienceTargets({ ...base, background: false, sizzle: true, rabatteur: true });
+    expect([t.beds.foule, t.beds.fete, t.beds.calme]).toEqual([0, 0, 0]);
+    expect(t.announcer).toBe(false);
+    expect(t.sizzle).toBeGreaterThan(0);
+    expect(t.beds.rabatteur).toBeGreaterThan(0);
   });
 });

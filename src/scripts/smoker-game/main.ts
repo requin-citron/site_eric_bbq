@@ -768,6 +768,21 @@ function start(root: HTMLElement) {
   const wakeSound = () => ambience.start();
   let soldSeen = s.served; // ventes déjà comptées (pour le bruit de caisse)
   for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, wakeSound, { capture: true, passive: true });
+  // Sons d'interface sur tous les boutons du jeu (menus, achats, réglages…)
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest?.('button');
+    if (!b || b.disabled || !root.contains(b) && !b.closest('dialog, .dev')) return;
+    if (b.dataset.act === 'serve') return; // la vente a déjà son « ding » de caisse
+    const act = b.dataset.act ?? '';
+    const kind = act === 'close' ? 'close' : act.startsWith('open') || act === 'tuto' ? 'open' : act.startsWith('buy') ? 'buy' : 'tap';
+    ambience.ui(kind, dojo.isMuted());
+  }, true);
+  // Fermeture d'un menu au clavier (Échap) : même son que le bouton ✕ (le doublon est filtré)
+  root.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', () => ambience.ui('close', dojo.isMuted())));
+  document.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.type === 'checkbox' && root.contains(t)) ambience.ui(t.checked ? 'toggle-on' : 'toggle-off', dojo.isMuted() && !t.matches('[data-sound]'));
+  }, true);
 
   let prev = performance.now();
   function frame(now: number) {

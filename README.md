@@ -116,7 +116,7 @@ Avec `npm run dev`, la page **http://localhost:4321/dev/** affiche le jeu avec u
 | Quoi                                  | Fichier                                     |
 | :------------------------------------ | :------------------------------------------ |
 | Textes, liens, e-mail, menu           | `src/data/site.ts`                          |
-| Jeu : ambiance sonore (fond, forain, grésillement, caisse, rabatteur) | `ambience.ts` (volumes, fréquence des annonces) ; fichiers dans `public/sounds/` |
+| Jeu : ambiance sonore (fond, forain, grésillement, caisse, rabatteur) et sons d’interface (Kenney, CC0, `public/sounds/ui/`) | `ambience.ts` (volumes, fréquence des annonces) ; fichiers dans `public/sounds/` |
 | Photos                                | `src/assets/photos/`                        |
 | Logo                                  | `src/assets/brand/logo.png`                 |
 | Couleurs, polices, style « Fumoir »   | `src/styles/theme.css`                      |

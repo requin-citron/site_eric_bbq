@@ -14,7 +14,8 @@ describe('ambiance sonore', () => {
 
   it('stand fermé : fond calme, le manège est arrêté donc pas de forain', () => {
     const t = ambienceTargets({ ...base, open: false });
-    expect(t.beds.calme).toBeGreaterThan(t.beds.foule);
+    expect(t.beds.calme).toBeGreaterThan(0);
+    expect(t.beds.foule).toBe(0); // la foule seulement quand l'échoppe est ouverte
     expect(t.beds.fete).toBe(0);
     expect(t.announcer).toBe(false);
   });

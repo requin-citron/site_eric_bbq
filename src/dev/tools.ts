@@ -43,6 +43,19 @@ export function spawnCustomer(s: State, id: G.ProductId, patience = 3.5) {
   s.customers.push({ id: s.nextId++, product: id, patience, max: Math.max(patience, 3.5) });
 }
 
+/**
+ * Règle la série comme si on l'avait gagnée combat après combat : les récompenses qui vont avec
+ * (tournée, rabatteur, pluie de billets, bombe) sont données, celles d'au-dessus retirées.
+ */
+const setStreak = (s: State, n: number) => {
+  s.streak = Math.max(0, Math.min(G.NUKE_STREAK, n));
+  s.bestStreak = Math.max(s.bestStreak, s.streak);
+  const got = (id: G.StreakRewardId) => s.streak >= G.STREAK_REWARDS.find((r) => r.id === id)!.at;
+  if (got('tournee') && s.tourneeUntil < s.clock) s.tourneeUntil = s.clock + 24;
+  s.rabatteur = got('rabatteur');
+  s.billets = got('billets');
+  s.nukeReady = got('bombe');
+};
 const setHour = (s: State, h: number) => { s.clock = Math.floor(s.clock / 24) * 24 + h; };
 const unlockAll = (s: State, v: boolean) => { for (const u of G.UPGRADES) s.upg[u.id] = v; syncSlots(s); };
 
@@ -207,10 +220,10 @@ export const SECTIONS: Section[] = [
       edit('Chasser le voleur (sans combat)', (s) => { s.thief = null; }),
       act('Bagarre !', (api) => { if (!api.state.thief) return 'Aucun voleur'; api.dojo.fight(); }),
       { kind: 'number', label: 'Voleurs battus', min: 0, step: 1, get: (s) => s.thievesBeaten, set: (s, v) => { s.thievesBeaten = Math.max(0, Math.round(v)); } },
-      { kind: 'number', label: 'Série de victoires', min: 0, max: 10, step: 1, get: (s) => s.streak, set: (s, v) => { s.streak = Math.max(0, Math.min(10, Math.round(v))); s.bestStreak = Math.max(s.bestStreak, s.streak); } },
-      edit('Série à 7 (boss 1 au prochain)', (s) => { unlockAll(s, true); s.phase2Seen = true; s.streak = 7; s.bestStreak = Math.max(s.bestStreak, 7); s.thief = null; s.nextThief = s.clock + 0.05; }),
-      edit('Série à 9 (U.R.S.S.A.F. au prochain)', (s) => { unlockAll(s, true); s.phase2Seen = true; s.streak = 9; s.bestStreak = Math.max(s.bestStreak, 9); s.thief = null; s.nextThief = s.clock + 0.05; }),
-      edit('Bombe prête', (s) => { unlockAll(s, true); s.phase2Seen = true; s.nukeReady = true; s.streak = 10; s.bestStreak = 10; }),
+      { kind: 'number', label: 'Série de victoires', min: 0, max: 10, step: 1, get: (s) => s.streak, set: (s, v) => setStreak(s, Math.round(v)) },
+      edit('Série à 7 (boss 1 au prochain)', (s) => { unlockAll(s, true); s.phase2Seen = true; setStreak(s, 7); s.thief = null; s.nextThief = s.clock + 0.05; }),
+      edit('Série à 9 (U.R.S.S.A.F. au prochain)', (s) => { unlockAll(s, true); s.phase2Seen = true; setStreak(s, 9); s.thief = null; s.nextThief = s.clock + 0.05; }),
+      edit('Bombe prête', (s) => { unlockAll(s, true); s.phase2Seen = true; setStreak(s, 10); }),
       edit('Rabatteur sur la place', (s) => { s.rabatteur = true; }),
       { kind: 'toggle', label: 'Story Insta (appeler un voleur)', get: (s) => s.insta, set: (s, v) => { s.insta = v; } },
       edit('Appeler un voleur', (s) => { s.insta = true; unlockAll(s, true); s.phase2Seen = true; G.callThief(s); }),

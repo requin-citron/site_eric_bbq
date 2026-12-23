@@ -9,6 +9,7 @@ import { SmokerScene, type Pick } from './scene';
 import { setupDojo } from './dojo-ui';
 import { setupTutorial } from './tutorial';
 import { setupFair } from './fair-ui';
+import { Ambience } from './ambience';
 import { BOSSES, BOSS_POWER_BONUS, COMBAT, INSTA, buyInsta, callThief, canCallThief, fightSetup, MAX_FIGHT_POWER, NUKE_STREAK, STREAK_REWARDS, TARGET_LABEL, launchNuke, nextBoss, buyCombat, combatState, fightPower, fighterLevel, inPhase2, letThiefGo, lootOf, treeMaxed, type CombatId } from './game';
 import { DEFAULT_KEY, SNAP_EVERY, clone, load, pushSnapshot, save, snapLabel, type Snapshot } from './save';
 
@@ -750,6 +751,11 @@ function start(root: HTMLElement) {
   // Une partie atomisée ne peut que recommencer
   if (s.nuked) { $('[data-intro]').hidden = true; showNukeEnd(); }
 
+  // Ambiance sonore : démarre au premier geste du joueur (les navigateurs l'exigent)
+  const ambience = new Ambience();
+  const wakeSound = () => ambience.start();
+  for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, wakeSound, { capture: true, passive: true });
+
   let prev = performance.now();
   function frame(now: number) {
     const raw = (now - prev) / 1000;
@@ -779,6 +785,10 @@ function start(root: HTMLElement) {
     flushMessages();
     refresh();
     scene.update(s, dt, now / 1000, speed);
+    ambience.update(dt, {
+      open: isOpen(s), mode: scene.mode, paused: speed === 0, muted: dojo.isMuted(),
+      sizzle: s.lid && s.slots.some(Boolean),
+    });
     requestAnimationFrame(frame);
   }
   refresh(true);
@@ -790,6 +800,7 @@ function start(root: HTMLElement) {
     get history() { return history; },
     get speed() { return speed; },
     scene,
+    ambience,
     /** Modifie l'état en direct puis rafraîchit l'interface. */
     mutate(fn: (st: State) => void) { fn(s); refresh(true); },
     /** Remplace tout l'état (scénario, import JSON…). */

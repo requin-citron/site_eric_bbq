@@ -1,0 +1,138 @@
+// Ambiance sonore de la place : brouhaha de fête au fond, annonces du forain au micro quand le
+// manège tourne, grésillement de la viande quand le couvercle du fumoir est ouvert.
+// Les fichiers (public/sounds) ne sont chargés qu'au premier geste du joueur (règle des navigateurs).
+
+export type BedId = 'foule' | 'fete' | 'calme';
+export interface AmbienceInput {
+  open: boolean;      // stand ouvert : la fête bat son plein, le manège tourne
+  mode: string;       // 'square' (place), 'dojo', 'brawl', 'fair', 'nuke'
+  paused: boolean;    // jeu en pause (écran d'accueil, menus)
+  sizzle: boolean;    // couvercle ouvert avec de la viande sur la grille
+  muted: boolean;
+}
+
+/** Volume visé de chaque couche, selon la situation (fonction pure, testée). */
+export function ambienceTargets(i: AmbienceInput) {
+  const duck = i.muted || i.mode === 'nuke' ? 0 : i.mode === 'square' ? (i.paused ? 0.55 : 1) : 0.18;
+  return {
+    beds: {
+      foule: (i.open ? 0.55 : 0.12) * duck,
+      fete: (i.open ? 0.3 : 0) * duck,
+      calme: (i.open ? 0 : 0.5) * duck,
+    } as Record<BedId, number>,
+    sizzle: i.sizzle && i.mode === 'square' && !i.muted ? 0.55 : 0,
+    // Le forain n'annonce que pendant que le manège tourne, sur la place, jeu en marche
+    announcer: i.open && i.mode === 'square' && !i.paused && !i.muted,
+  };
+}
+
+const FILES = {
+  foule: 'ambiance-foule.mp3',
+  fete: 'ambiance-fete.mp3',
+  calme: 'ambiance-calme.mp3',
+  sizzle: 'viande-grille.mp3',
+  forain1: 'forain-1.mp3',
+  forain2: 'forain-2.mp3',
+  forain3: 'forain-3.mp3',
+} as const;
+type FileId = keyof typeof FILES;
+const VOICES: FileId[] = ['forain1', 'forain2', 'forain3'];
+const BASE = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}sounds/`;
+
+export class Ambience {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private buffers: Partial<Record<FileId, AudioBuffer>> = {};
+  private layers = new Map<BedId | 'sizzle', GainNode>();
+  private voiceGain!: GainNode;
+  private nextVoice = 15 + Math.random() * 12; // première annonce peu après l'ouverture
+  private lastVoice: FileId | null = null;
+  private voicePlaying = false;
+  private started = false;
+
+  /** À appeler depuis un geste du joueur (clic, touche) : crée le contexte audio et charge les sons. */
+  start() {
+    if (this.started) { void this.ctx?.resume(); return; }
+    this.started = true;
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    this.ctx = ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(ctx.destination);
+    this.voiceGain = ctx.createGain();
+    this.voiceGain.gain.value = 0.5;
+    this.voiceGain.connect(this.master);
+    this.master.gain.setTargetAtTime(1, ctx.currentTime, 1.2); // arrivée en douceur
+    void ctx.resume();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else void ctx.resume(); });
+    for (const id of Object.keys(FILES) as FileId[]) void this.load(id);
+  }
+
+  private async load(id: FileId) {
+    try {
+      const res = await fetch(BASE + FILES[id]);
+      const buf = await this.ctx!.decodeAudioData(await res.arrayBuffer());
+      this.buffers[id] = buf;
+      if (id === 'foule' || id === 'fete' || id === 'calme' || id === 'sizzle') this.loop(id, buf);
+    } catch { /* son manquant ou navigateur sans décodeur : le jeu reste muet, sans erreur */ }
+  }
+
+  /** Couche en boucle (volume réglé ensuite par `update`). Marges pour éviter le blanc de l'encodeur MP3. */
+  private loop(id: BedId | 'sizzle', buf: AudioBuffer) {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.connect(this.master);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopStart = 0.06;
+    src.loopEnd = buf.duration - 0.06;
+    src.connect(g);
+    // Les fonds démarrent à un endroit au hasard, pour ne pas entendre toujours le même début
+    src.start(0, id === 'sizzle' ? 0.06 : 0.06 + Math.random() * (buf.duration - 0.2));
+    this.layers.set(id, g);
+  }
+
+  private playVoice() {
+    const ctx = this.ctx!;
+    const choices = VOICES.filter((v) => this.buffers[v] && v !== this.lastVoice);
+    if (!choices.length) return;
+    const id = choices[Math.floor(Math.random() * choices.length)];
+    this.lastVoice = id;
+    const src = ctx.createBufferSource();
+    src.buffer = this.buffers[id]!;
+    // Haut-parleur du manège : un peu sur le côté, un peu lointain
+    const pan = ctx.createStereoPanner?.();
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'highpass';
+    tone.frequency.value = 180;
+    if (pan) { pan.pan.value = 0.35; src.connect(tone).connect(pan).connect(this.voiceGain); } else src.connect(tone).connect(this.voiceGain);
+    this.voicePlaying = true;
+    src.onended = () => { this.voicePlaying = false; };
+    src.start();
+  }
+
+  /** Chaque image : règle les volumes en fondu et déclenche les annonces du forain. */
+  update(dt: number, input: AmbienceInput) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ambienceTargets(input);
+    const now = ctx.currentTime;
+    for (const [id, g] of this.layers) {
+      let v = id === 'sizzle' ? t.sizzle : t.beds[id];
+      if (id !== 'sizzle' && this.voicePlaying) v *= 0.7; // la foule baisse un peu quand le forain parle
+      g.gain.setTargetAtTime(v, now, input.muted ? 0.05 : id === 'sizzle' ? 0.12 : 0.8);
+    }
+    // Son coupé : le forain se tait aussi, tout de suite
+    this.voiceGain.gain.setTargetAtTime(input.muted || input.mode === 'nuke' ? 0 : 0.5, now, 0.05);
+    if (!t.announcer) return;
+    this.nextVoice -= dt;
+    if (this.nextVoice <= 0 && !this.voicePlaying) {
+      this.playVoice();
+      this.nextVoice = 35 + Math.random() * 40; // une annonce toutes les 35 à 75 s
+    }
+  }
+}
